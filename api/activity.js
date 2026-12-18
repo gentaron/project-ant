@@ -18,9 +18,10 @@ function identify(repo,run,j){
   if(/^(Ray local worker|Ray audit (on two CPUs|with bounded CPU budget)|Covalent local task|Covalent paired controls)$/i.test(s.name))
    tags.push(s.name.split(' ')[0]+(ok?' 完了':' 試行・未確認'))
   if(repo==='QALEA'&&base==='.github/workflows/ascella-one.yml'&&s.name==='Measure once')
-   devices.push('Quandela Ascella · 測定処理あり／結果未確認')
-  if(base==='.github/workflows/qalea-garnet-once.yml'&&s.name==='Single physical measurement and receipt')
-   devices.push('IQM Garnet · '+(ok&&run.head_sha==='065ed7fb8f64c86b1f1fd875e7205da86aebce7a'?'測定結果受領 · 4,096 shots':'測定処理あり／結果未確認'))
+   // Public log for this exact job contains SUCCESS and counts 449+62+1.
+   devices.push(ok&&run.id===50218865500&&j.id===154881248021?'Quandela Ascella · 測定完了 · 512件':'Quandela Ascella · 測定処理あり／結果未確認')
+  if(!['project-ant','QALEA'].includes(repo)&&base==='.github/workflows/qalea-garnet-once.yml'&&s.name==='Single physical measurement and receipt')
+   devices.push('IQM Garnet · '+(ok&&run.run_number===1&&run.run_attempt===1&&j.steps.some(t=>t.name==='Preserve private research ledger'&&t.conclusion==='success')?'測定結果受領 · 4,096 shots':'測定処理あり／結果未確認'))
  }
  return {repo,host,via:'GitHub Actions',tags,devices,job:j.name,id:j.id,run:run.id,at:j.started_at,end:j.completed_at,state:j.conclusion||j.status}
 }
@@ -36,9 +37,17 @@ async function actions(repo,workflow,n,headers={}){
  return {rows:parts.flatMap(x=>x.value||[]),note:missing.length?'一部未取得 '+missing.length+'件':'取得済み'}
 }
 async function circle(repo,owner){
+ if(owner&&!process.env.CIRCLE_TOKEN)throw Error('403')
  const h=owner&&process.env.CIRCLE_TOKEN?{'Circle-Token':process.env.CIRCLE_TOKEN}:{}
  const root=ci+'/project/gh/gentaron/'+repo
- const pipelines=(await read(root+'/pipeline',h)).items.slice(0,5)
+ let pipelines
+ try{pipelines=(await read(root+'/pipeline',h)).items.slice(0,5)}
+ catch(e){
+  if(!owner||e.message!=='404')throw e
+  const recent=await read(ci+'/pipeline?org-slug=gh%2Fgentaron',h)
+  pipelines=recent.items.filter(x=>x.project_slug?.toLowerCase()===('gh/gentaron/'+repo).toLowerCase()).slice(0,5)
+  if(!pipelines.length)throw e
+ }
  const parts=await Promise.allSettled(pipelines.map(async p=>{
   if(!/^[a-f0-9-]{36}$/i.test(p.id))throw Error('ID')
   const flows=(await read(ci+'/pipeline/'+p.id+'/workflow',h)).items.slice(0,4)
@@ -59,10 +68,12 @@ async function handler(req,res){
  const owner=!!auth
  if(owner!==(req.query?.personal==='1'))return res.status(403).json({error:'scope'})
  const h=owner?{Authorization:auth}:{}
+ const repo=owner?req.headers['x-relay-repo']:''
+ if(owner&&(!/^[a-z0-9][a-z0-9_.-]{0,99}$/i.test(repo||'')||!auth.startsWith('Bearer github_pat_')))return res.status(400).json({error:'input'})
  if(owner){
   try{if(!auth.startsWith('Bearer ')||(await read(gh+'/user',h)).login!=='gentaron')throw Error()}
   catch{return res.status(403).json({error:'owner'})}
- }else res.setHeader('Cache-Control','public, max-age=0, s-maxage=600')
+ }else res.setHeader('Cache-Control','public, max-age=0, s-maxage=890')
  const sources={
   'RELAY':actions('project-ant','watch.yml',3,h),
   'QALEA':actions('QALEA','cloud.yml',3,h),
@@ -70,9 +81,9 @@ async function handler(req,res){
   'CircleCI / QALEA':circle('QALEA',owner)
  }
  if(owner){
-  sources['IQM']=actions('celint-runner-lab','qalea-garnet-once.yml',3,h)
-  sources['InstaBox / Lab']=actions('celint-runner-lab','',3,h)
-  sources['CircleCI / Lab']=circle('celint-runner-lab',true)
+  sources['IQM']=actions(repo,'qalea-garnet-once.yml',3,h)
+  sources['InstaBox / Lab']=actions(repo,'',3,h)
+  sources['CircleCI / Lab']=circle(repo,true)
  }
  const rows=new Map(),status={}
  await Promise.all(Object.entries(sources).map(async ([k,p])=>{
