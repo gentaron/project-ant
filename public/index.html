@@ -15,7 +15,7 @@ nav a:hover{background:#364047;color:white}
 </style>
 <header><strong>RELAY</strong><small>COMPUTE CONTROL　/　02</small><label class=load>↥ 観測 JSON<input hidden id=file type=file accept=".json"></label></header>
 <div class=row><h1>計算資源コントロール</h1><em>◉ PLAN ONLY　/　送信停止</em></div>
-<nav><a href="#captures">画面履歴</a><a href="#monitor">接続監視</a><a href="#registry">リポジトリ</a><a href="#routing">経路制御</a><a href="#quantum">量子実機</a><label class=load>＋ ローカル台帳<input type=file hidden id=registryFile accept=".json"></label></nav>
+<nav><a href="#usage">使用履歴</a><a href="#captures">画面履歴</a><a href="#monitor">接続監視</a><a href="#registry">リポジトリ</a><a href="#routing">経路制御</a><a href="#quantum">量子実機</a><label class=load>＋ ローカル台帳<input type=file hidden id=registryFile accept=".json"></label></nav>
 <section id=monitor><div class=row><h3>00　NETWORK TELEMETRY</h3><span id=pulse>照会中</span><button id=probe>↻ 再確認</button></div>
 <div id=links></div><p id=runtime>Ray / Covalent　試験結果未取得</p><div class=row><small id=watch>定期監視を確認中</small><a target="_blank" rel=noopener href="https://github.com/gentaron/project-ant/actions/workflows/watch.yml">監視ログ ↗</a></div>
 <p>60秒ごとに更新。カードを押すと提供元へ。HTTP OK は公開ページの応答、VERIFIED は認証済み（CircleCI 本人照会・IQM Garnet 構成取得）、NO KEY は未設定、AUTH は認証拒否。Ray・Covalent は監視用ランナーでの試験結果です。実行権限・空き枠は下の観測データで確認してください。</p></section>
@@ -27,6 +27,14 @@ nav a:hover{background:#364047;color:white}
 <section><h3>04　QUANTUM　/　実機モニター</h3><div id=quantum></div><div id=qpu></div><p>実機の状態は観測ファイルから表示。CI の代替先には使用しません。</p></section></div>
 <div class=stack><section><h3>05　ROUTE SELECTOR</h3><div class=row>実行時間 <output id=duration></output></div><input aria-label=実行秒数 id=seconds type=range min=1 max=3600 value=300><div id=routing></div><div id=pools></div><button class=primary id=auto>全候補で最適化　→</button><div id=decision></div><p id=reason></p><button id=save>↓ 計画 JSON</button><p id=err></p></section>
 <section><h3>06　INTERLOCKS</h3><p>無料枠の予備 10%　/　有効期限 300 秒<br>公開は GitHub 優先、非公開は最短完了順。Ray・Covalent は選択したワーカー内で実行。</p><button id=example>観測テンプレート ↓</button><p id=source>観測データ未読込</p></section></div></main>
+<section id="usage" style="margin:14px 0">
+<div class=row><h3>使用履歴　/　GitHub Actions</h3><button id=again>更新</button></div>
+<p id=which></p>
+<div class=row><select id=resultFilter aria-label="実行結果"><option value="">すべて</option><option value="success">成功</option><option value="failure">失敗</option><option value="cancelled">キャンセル</option><option value="pending">未完了</option></select><button id=exportRuns>JSON保存</button></div>
+<p id=summary role=status></p>
+<div id=runRows style="max-height:440px;overflow:auto;overflow-wrap:anywhere"></div>
+<small>公開は直近最大50件。非公開は読み込んだ観測ファイルのみ。時刻はマレーシア時間。経過時間は開始から最終更新までの概算で、課金時間とは異なります。</small>
+</section>
 <section id="captures" style="margin:14px 0">
 <div class=row><small>07　SCREEN LOG　/　画面履歴</small><b id=shotCount>端末内</b></div>
 <p>後から履歴画面を保存できます。画像はこの端末のブラウザ内のみ。サイトデータを消すと失われます。鍵や個人情報は写さないでください。</p>
@@ -38,7 +46,7 @@ nav a:hover{background:#364047;color:white}
 <button class=primary id=keep>この端末に保存</button></div>
 <div id=archive></div>
 </section>
-<footer>RELAY　/　LOCAL INFERENCE <span id=clock></span></footer>
+<footer>RELAY　/　COMPUTE CONTROL <span id=clock></span></footer>
 <script>
 const inventory=[{"repo":"gentaron/github-learning-lab-slideshow","visibility":"public"},{"repo":"gentaron/github-learning-lab-html","visibility":"public"},{"repo":"gentaron/project-ant","visibility":"public"},{"repo":"gentaron/aether-implementation-study","visibility":"public"},{"repo":"gentaron/celestia-docs-fork","visibility":"public"},{"repo":"gentaron/QALEA","visibility":"public"},{"repo":"gentaron/pink-voltage-character-site","visibility":"public"},{"repo":"gentaron/windsurf-workspace-notes","visibility":"public"},{"repo":"gentaron/task-list-pwa","visibility":"public"},{"repo":"gentaron/illustration-catalogue-study","visibility":"public"},{"repo":"gentaron/project-procedures","visibility":"public"},{"repo":"gentaron/publication-web-edition","visibility":"public"},{"repo":"gentaron/publication-editorial-studio","visibility":"public"},{"repo":"gentaron/web-calculator","visibility":"public"},{"repo":"gentaron/image-catalogue-manager","visibility":"public"},{"repo":"gentaron/laylaland","visibility":"public"},{"repo":"gentaron/presentation-editor","visibility":"public"},{"repo":"gentaron/auralis-ninny-lillie-catalogue","visibility":"public"},{"repo":"gentaron/threejs-browser-game-study","visibility":"public"},{"repo":"gentaron/nebura-world-reference","visibility":"public"},{"repo":"gentaron/course-access-portal","visibility":"public"},{"repo":"gentaron/nebura-web-novel","visibility":"public"},{"repo":"gentaron/qr-code-generator","visibility":"public"},{"repo":"gentaron/genesisvault","visibility":"public"},{"repo":"gentaron/mina-diary-publication","visibility":"public"},{"repo":"gentaron/mina-character-study","visibility":"public"},{"repo":"gentaron/openfg","visibility":"public"},{"repo":"gentaron/irisworlds","visibility":"public"},{"repo":"gentaron/genesisone","visibility":"public"},{"repo":"gentaron/eurekaspace","visibility":"public"},{"repo":"gentaron/nebura-world-catalogue","visibility":"public"},{"repo":"gentaron/edu","visibility":"public"},{"repo":"gentaron/image","visibility":"public"},{"repo":"gentaron/illustration-prompt-reference","visibility":"public"},{"repo":"gentaron/mina-illustration-catalogue","visibility":"public"},{"repo":"gentaron/mina-illustration-archive","visibility":"public"},{"repo":"gentaron/browser-fps-study","visibility":"public"},{"repo":"gentaron/local-document-index","visibility":"public"},{"repo":"gentaron/VAIZ","visibility":"public"},{"repo":"gentaron/mina-site-notes","visibility":"public"},{"repo":"gentaron/QAIZ","visibility":"public"},{"repo":"gentaron/fintech-ledger-defense","visibility":"public"},{"repo":"gentaron/SAIZ","visibility":"public"},{"repo":"gentaron/agent-simulation-records","visibility":"public"},{"repo":"gentaron/technical-source-index","visibility":"public"},{"repo":"gentaron/seo","visibility":"public"},{"repo":"gentaron/hennanotes","visibility":"public"},{"repo":"gentaron/symphony-of-stars-game","visibility":"public"},{"repo":"gentaron/mathematical-physics-records","visibility":"public"},{"repo":"gentaron/agent-runner","visibility":"public"}]
 const $=id=>document.getElementById(id), ids=['github-actions','circleci','instabox'],names=['GitHub Actions','CircleCI','InstaBox'],devices=['IQM Garnet','IQM Emerald','IQM Sirius','Quantum Inspire','Quandela']
@@ -49,7 +57,43 @@ function list(){
  $('count').textContent=rows.length
  $('list').replaceChildren(...rows.map(r=>{let btn=document.createElement('button');btn.textContent=(r.visibility==='private'?'◆ ':'◇ ')+r.repo.split('/')[1];btn.title=r.repo;btn.className=item===r?'sel':'';btn.onclick=()=>select(r);return btn}))
 }
+let usageRows=[],sourceLabel=''
+function usage(rows,label){
+ usageRows=rows.filter(x=>x&&typeof x==='object')
+ sourceLabel=label
+ $('which').textContent=item.repo+'　'+label
+ $('again').disabled=item.visibility!=='public'
+ drawUsage()
+}
+function drawUsage(){
+ const f=$('resultFilter').value
+ const rows=usageRows.filter(x=>!f||(f==='pending'?!x.conclusion:x.conclusion===f))
+ const box=$('runRows');box.replaceChildren()
+ let total=0,n=0
+ for(const x of rows){
+  const start=Date.parse(x.run_started_at),elapsed=Date.parse(x.updated_at)-start
+  const time=Number.isFinite(start)?new Date(start).toLocaleString('ja-JP',{timeZone:'Asia/Kuala_Lumpur'}):'開始時刻不明'
+  let duration='—'
+  if(x.conclusion&&elapsed>=0){total+=elapsed;n++;duration=Math.round(elapsed/1000)+' 秒'}
+  const row=document.createElement('div'),title=document.createElement('b'),info=document.createElement('div')
+  row.style.cssText='padding:12px 0;border-top:1px solid #38454b'
+  title.textContent=x.name||'名称不明'
+  info.textContent=[time,x.conclusion||x.status||'不明',duration,x.head_branch].filter(Boolean).join('　')
+  row.append(title,info)
+  if(/^\d+$/.test(String(x.id))&&item.visibility==='public'){
+   const a=document.createElement('a');a.href='https://github.com/'+item.repo+'/actions/runs/'+x.id
+   a.target='_blank';a.rel='noopener';a.textContent='実行詳細 ↗';row.append(a)
+  }
+  box.append(row)
+ }
+ $('summary').textContent=rows.length+' / '+usageRows.length+' 件　成功 '+rows.filter(x=>x.conclusion==='success').length+'　失敗 '+rows.filter(x=>x.conclusion==='failure').length+'　合計 '+(n?(total/60000).toFixed(1)+' 分（'+n+'件）':'—')
+ $('exportRuns').disabled=!rows.length
+ $('exportRuns').onclick=()=>download('usage',{repo:item.repo,source:sourceLabel,runs:rows})
+}
+$('resultFilter').onchange=drawUsage
+$('again').onclick=refresh
 function select(r){
+ $('resultFilter').value='' 
  item=r;revision++;off.clear();document.querySelectorAll("#pools input").forEach(x=>x.checked=true);list();$('repo').textContent=r.repo;$('vis').textContent=r.visibility.toUpperCase()
  $('history').innerHTML='<p><a target="_blank" rel="noopener" href="https://github.com/'+r.repo+'/actions">実行履歴 ↗</a></p>'
  $('refresh').disabled=r.visibility==='private';$('bars').replaceChildren();$('model').textContent='履歴未取得';$('apply').hidden=true;render()
@@ -57,16 +101,17 @@ function select(r){
  else { $('history').replaceChildren(document.createElement('p'));historyView(obs.history?.[r.repo]||[]) }
 }
 async function refresh(){
- const rev=++revision;$('model').textContent='取得中…';$('apply').hidden=true;$('bars').replaceChildren()
+ usage([],'取得中…');const rev=++revision;$('model').textContent='取得中…';$('apply').hidden=true;$('bars').replaceChildren()
  try{
  const res=await fetch('https://api.github.com/repos/'+item.repo+'/actions/runs?per_page=50',{credentials:'omit',signal:AbortSignal.timeout(9000)})
  if(!res.ok)throw Error(res.status)
  const data=await res.json()
- if(rev===revision)historyView(data.workflow_runs)
+ if(rev===revision)historyView(data.workflow_runs,"GitHub API")
  }catch(e){if(rev===revision){historyView(obs.history?.[item.repo]||[]);$('model').append('　API取得不可 '+e.message)}}
 }
-function historyView(rows){
+function historyView(rows,label){
  if(!Array.isArray(rows))rows=[]
+ usage(rows,label||((item.visibility==='public'?'API取得不可・':'')+(rows.length?'手動観測・未検証':'観測記録なし')))
  const first=rows[0],runs=rows.filter(x=>x&&x.workflow_id===first?.workflow_id&&x.conclusion==='success').map(x=>(Date.parse(x.updated_at)-Date.parse(x.run_started_at))/1000).filter(x=>x>0&&x<=86400)
  $('history').querySelectorAll('span').forEach(x=>x.remove())
  const s=document.createElement('span');s.textContent=first?'　'+first.name+' · '+(first.conclusion||first.status)+' / '+first.updated_at:'　記録なし';$('history').querySelector('p').append(s)
