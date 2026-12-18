@@ -19,3 +19,38 @@ jobs:
         with:
           persist-credentials: false
       - run: node api/health.js
+  runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [ray, covalent]
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Ray local worker
+        if: matrix.engine == 'ray'
+        run: |
+          python -m pip install -q ray==2.61.0
+          python - <<'PY'
+          import ray
+          ray.init(num_cpus=1, include_dashboard=False)
+          @ray.remote
+          def probe(x):
+              return x+1
+          assert ray.get(probe.remote(41),timeout=30)==42
+          ray.shutdown()
+          PY
+      - name: Covalent local task
+        if: matrix.engine == 'covalent'
+        run: |
+          python -m pip install -q covalent==0.240.0
+          python - <<'PY'
+          import covalent as ct
+          @ct.electron
+          def probe(x):
+              return x+1
+          assert probe(41)==42
+          PY

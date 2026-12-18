@@ -5,8 +5,6 @@ const targets = [
  ['IQM Resonance','https://resonance.iqm.tech/','Web'],
  ['Quantum Inspire','https://www.quantum-inspire.com/','Web'],
  ['Quandela','https://cloud.quandela.com/','Web'],
- ['Ray','https://docs.ray.io/','Docs'],
- ['Covalent','https://docs.covalent.xyz/','Docs']
 ]
 async function probe([name,url,type]){
  const start=Date.now()
