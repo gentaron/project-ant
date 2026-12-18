@@ -18,7 +18,7 @@ nav a:hover{background:#364047;color:white}
 <nav><a href="#monitor">接続監視</a><a href="#registry">リポジトリ</a><a href="#routing">経路制御</a><a href="#quantum">量子実機</a><label class=load>＋ ローカル台帳<input type=file hidden id=registryFile accept=".json"></label></nav>
 <section id=monitor><div class=row><h3>00　NETWORK TELEMETRY</h3><span id=pulse>照会中</span><button id=probe>↻ 再確認</button></div>
 <div id=links></div><p id=runtime>Ray / Covalent　試験結果未取得</p><div class=row><small id=watch>定期監視を確認中</small><a target="_blank" rel=noopener href="https://github.com/gentaron/project-ant/actions/workflows/watch.yml">監視ログ ↗</a></div>
-<p>60秒ごとに更新。カードを押すと提供元へ。HTTP OK は公開ページの応答、AUTH は認証・アクセス制限。Ray・Covalent は監視用ランナーでの試験結果です。実行権限・空き枠は下の観測データで確認してください。</p></section>
+<p>60秒ごとに更新。カードを押すと提供元へ。HTTP OK は公開ページの応答、VERIFIED は認証済み（CircleCI 本人照会・IQM Garnet 構成取得）、NO KEY は未設定、AUTH は認証拒否。Ray・Covalent は監視用ランナーでの試験結果です。実行権限・空き枠は下の観測データで確認してください。</p></section>
 <main id=registry><aside><h3>01　REPOSITORIES <b id=count></b></h3><input type=search id=search placeholder="リポジトリを検索"><select id=scope aria-label="公開範囲"><option value="">すべて</option><option>public</option><option>private</option></select><div id=list></div></aside>
 <div class=stack><section class=board><h3>02　CONNECTION MATRIX</h3><div class=row><span id=repo></span><em id=vis></em></div>
 <svg viewBox="0 0 470 234" id=map></svg>
@@ -141,19 +141,19 @@ async function poll(){
   $('links').replaceChildren(...rows.map(x=>{
    const a=document.createElement('a'),b=document.createElement('b'),s=document.createElement('small')
    a.href=x.url;a.rel='noopener';a.target='_blank';a.textContent=x.name+' ↗'
-   a.style.setProperty('--tone',['NORMAL','HTTP OK'].includes(x.state)?'#73e5cc':x.state==='AUTH'?'#ffd17e':'#ff8055')
+   a.style.setProperty('--tone',['NORMAL','HTTP OK','VERIFIED'].includes(x.state)?'#73e5cc':x.state==='AUTH'?'#ffd17e':'#ff8055')
    b.textContent='● '+x.state;s.textContent=x.type+' · '+(x.code||'—')+' · '+x.ms+' ms'
    a.append(b,s);return a
   }))
-  $('pulse').textContent=new Date(time).toLocaleTimeString()+' / 60 s　要確認 '+rows.filter(x=>!['NORMAL','HTTP OK','AUTH'].includes(x.state)).length
+  $('pulse').textContent=new Date(time).toLocaleTimeString()+' / 60 s　要確認 '+rows.filter(x=>!['NORMAL','HTTP OK','VERIFIED'].includes(x.state)).length
  }catch{$('links').replaceChildren();$('pulse').textContent='監視データ取得不可・再試行待ち'}
  finally{$('probe').disabled=false}
 }
 async function watch(){
  try{
-  const r=await fetch('https://api.github.com/repos/gentaron/project-ant/actions/workflows/watch.yml/runs?per_page=1',{signal:AbortSignal.timeout(9000)})
+  const r=await fetch('https://api.github.com/repos/gentaron/project-ant/actions/workflows/watch.yml/runs?branch=master&per_page=1',{signal:AbortSignal.timeout(9000)})
   const jobs=(await r.json()).workflow_runs
-  const job=jobs.find(j=>j.status==='completed')||jobs[0]
+  const job=jobs[0]
   const stale=Date.now()-Date.parse(job.created_at)>2700000
   const details=await fetch('https://api.github.com/repos/gentaron/project-ant/actions/runs/'+job.id+'/jobs',{signal:AbortSignal.timeout(9000)})
   const tests=(await details.json()).jobs
