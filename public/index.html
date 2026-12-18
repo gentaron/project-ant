@@ -15,7 +15,7 @@ nav a:hover{background:#364047;color:white}
 </style>
 <header><strong>RELAY</strong><small>COMPUTE CONTROL　/　02</small><label class=load>↥ 観測 JSON<input hidden id=file type=file accept=".json"></label></header>
 <div class=row><h1>計算資源コントロール</h1><em>◉ PLAN ONLY　/　送信停止</em></div>
-<nav><a href="#monitor">接続監視</a><a href="#registry">リポジトリ</a><a href="#routing">経路制御</a><a href="#quantum">量子実機</a><label class=load>＋ ローカル台帳<input type=file hidden id=registryFile accept=".json"></label></nav>
+<nav><a href="#captures">画面履歴</a><a href="#monitor">接続監視</a><a href="#registry">リポジトリ</a><a href="#routing">経路制御</a><a href="#quantum">量子実機</a><label class=load>＋ ローカル台帳<input type=file hidden id=registryFile accept=".json"></label></nav>
 <section id=monitor><div class=row><h3>00　NETWORK TELEMETRY</h3><span id=pulse>照会中</span><button id=probe>↻ 再確認</button></div>
 <div id=links></div><p id=runtime>Ray / Covalent　試験結果未取得</p><div class=row><small id=watch>定期監視を確認中</small><a target="_blank" rel=noopener href="https://github.com/gentaron/project-ant/actions/workflows/watch.yml">監視ログ ↗</a></div>
 <p>60秒ごとに更新。カードを押すと提供元へ。HTTP OK は公開ページの応答、VERIFIED は認証済み（CircleCI 本人照会・IQM Garnet 構成取得）、NO KEY は未設定、AUTH は認証拒否。Ray・Covalent は監視用ランナーでの試験結果です。実行権限・空き枠は下の観測データで確認してください。</p></section>
@@ -27,6 +27,17 @@ nav a:hover{background:#364047;color:white}
 <section><h3>04　QUANTUM　/　実機モニター</h3><div id=quantum></div><div id=qpu></div><p>実機の状態は観測ファイルから表示。CI の代替先には使用しません。</p></section></div>
 <div class=stack><section><h3>05　ROUTE SELECTOR</h3><div class=row>実行時間 <output id=duration></output></div><input aria-label=実行秒数 id=seconds type=range min=1 max=3600 value=300><div id=routing></div><div id=pools></div><button class=primary id=auto>全候補で最適化　→</button><div id=decision></div><p id=reason></p><button id=save>↓ 計画 JSON</button><p id=err></p></section>
 <section><h3>06　INTERLOCKS</h3><p>無料枠の予備 10%　/　有効期限 300 秒<br>公開は GitHub 優先、非公開は最短完了順。Ray・Covalent は選択したワーカー内で実行。</p><button id=example>観測テンプレート ↓</button><p id=source>観測データ未読込</p></section></div></main>
+<section id="captures" style="margin:14px 0">
+<div class=row><small>07　SCREEN LOG　/　画面履歴</small><b id=shotCount>端末内</b></div>
+<p>後から履歴画面を保存できます。画像はこの端末のブラウザ内のみ。サイトデータを消すと失われます。鍵や個人情報は写さないでください。</p>
+<div class=row><button id=grab>タブを撮影</button><label class=load>＋ スクショを選択<input id=shotFile type=file accept="image/png,image/jpeg,image/webp" hidden></label><a href="https://resonance.iqm.tech/jobs" target="_blank" rel=noopener>IQM Jobs ↗</a></div>
+<p id=shotMsg role=status></p>
+<div id=draft hidden><canvas id=preview style="width:100%;max-height:55vh;object-fit:contain;background:#0c1013"></canvas>
+<div class=row><select id=provider aria-label="記録元" style="width:auto"><option>IQM</option><option>GitHub Actions</option><option>CircleCI</option><option>InstaBox</option><option>Ray</option><option>Covalent</option><option>Quantum Inspire</option><option>Quandela</option><option>その他</option></select>
+<input id=memo maxlength=120 placeholder="実行日・ジョブ名など（任意）" style="flex:1;min-width:180px"><button id=discard>破棄</button></div>
+<button class=primary id=keep>この端末に保存</button></div>
+<div id=archive></div>
+</section>
 <footer>RELAY　/　LOCAL INFERENCE <span id=clock></span></footer>
 <script>
 const inventory=[{"repo":"gentaron/github-learning-lab-slideshow","visibility":"public"},{"repo":"gentaron/github-learning-lab-html","visibility":"public"},{"repo":"gentaron/project-ant","visibility":"public"},{"repo":"gentaron/aether-implementation-study","visibility":"public"},{"repo":"gentaron/celestia-docs-fork","visibility":"public"},{"repo":"gentaron/QALEA","visibility":"public"},{"repo":"gentaron/pink-voltage-character-site","visibility":"public"},{"repo":"gentaron/windsurf-workspace-notes","visibility":"public"},{"repo":"gentaron/task-list-pwa","visibility":"public"},{"repo":"gentaron/illustration-catalogue-study","visibility":"public"},{"repo":"gentaron/project-procedures","visibility":"public"},{"repo":"gentaron/publication-web-edition","visibility":"public"},{"repo":"gentaron/publication-editorial-studio","visibility":"public"},{"repo":"gentaron/web-calculator","visibility":"public"},{"repo":"gentaron/image-catalogue-manager","visibility":"public"},{"repo":"gentaron/laylaland","visibility":"public"},{"repo":"gentaron/presentation-editor","visibility":"public"},{"repo":"gentaron/auralis-ninny-lillie-catalogue","visibility":"public"},{"repo":"gentaron/threejs-browser-game-study","visibility":"public"},{"repo":"gentaron/nebura-world-reference","visibility":"public"},{"repo":"gentaron/course-access-portal","visibility":"public"},{"repo":"gentaron/nebura-web-novel","visibility":"public"},{"repo":"gentaron/qr-code-generator","visibility":"public"},{"repo":"gentaron/genesisvault","visibility":"public"},{"repo":"gentaron/mina-diary-publication","visibility":"public"},{"repo":"gentaron/mina-character-study","visibility":"public"},{"repo":"gentaron/openfg","visibility":"public"},{"repo":"gentaron/irisworlds","visibility":"public"},{"repo":"gentaron/genesisone","visibility":"public"},{"repo":"gentaron/eurekaspace","visibility":"public"},{"repo":"gentaron/nebura-world-catalogue","visibility":"public"},{"repo":"gentaron/edu","visibility":"public"},{"repo":"gentaron/image","visibility":"public"},{"repo":"gentaron/illustration-prompt-reference","visibility":"public"},{"repo":"gentaron/mina-illustration-catalogue","visibility":"public"},{"repo":"gentaron/mina-illustration-archive","visibility":"public"},{"repo":"gentaron/browser-fps-study","visibility":"public"},{"repo":"gentaron/local-document-index","visibility":"public"},{"repo":"gentaron/VAIZ","visibility":"public"},{"repo":"gentaron/mina-site-notes","visibility":"public"},{"repo":"gentaron/QAIZ","visibility":"public"},{"repo":"gentaron/fintech-ledger-defense","visibility":"public"},{"repo":"gentaron/SAIZ","visibility":"public"},{"repo":"gentaron/agent-simulation-records","visibility":"public"},{"repo":"gentaron/technical-source-index","visibility":"public"},{"repo":"gentaron/seo","visibility":"public"},{"repo":"gentaron/hennanotes","visibility":"public"},{"repo":"gentaron/symphony-of-stars-game","visibility":"public"},{"repo":"gentaron/mathematical-physics-records","visibility":"public"},{"repo":"gentaron/agent-runner","visibility":"public"}]
@@ -167,4 +178,89 @@ async function watch(){
 }
 $('probe').onclick=poll;poll();watch();setInterval(poll,60000);setInterval(watch,300000)
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){poll();watch()}})
+</script><script>
+;(()=>{
+ const msg=s=>$('shotMsg').textContent=s
+ const db=new Promise((resolve,reject)=>{
+  const req=indexedDB.open('relay-screen-log',1)
+  req.onupgradeneeded=()=>req.result.createObjectStore('shots',{keyPath:'id',autoIncrement:true})
+  req.onsuccess=()=>resolve(req.result)
+  req.onerror=()=>reject(req.error)
+ })
+ async function transact(mode,fn){
+  const database=await db
+  return new Promise((resolve,reject)=>{
+   const tx=database.transaction('shots',mode)
+   const request=fn(tx.objectStore('shots'))
+   tx.oncomplete=()=>resolve(request.result)
+   tx.onabort=()=>reject(tx.error)
+  })
+ }
+ function paint(c,source,w,h){
+  if(!w||!h||w*h>36000000)throw Error()
+  c.width=w;c.height=h;c.getContext('2d').drawImage(source,0,0)
+ }
+ async function paintFile(c,file){
+  const bitmap=await createImageBitmap(file)
+  try{paint(c,bitmap,bitmap.width,bitmap.height)}finally{bitmap.close()}
+ }
+ function resetShot(){
+  $('draft').hidden=true;$('preview').width=1;$('memo').value='';msg('')
+ }
+ async function showShots(){
+  const rows=await transact('readonly',s=>s.getAll())
+  $('shotCount').textContent=rows.length+' 件 / 端末内'
+  $('archive').replaceChildren(...rows.reverse().map(r=>{
+   const d=document.createElement('details'),title=document.createElement('summary'),c=document.createElement('canvas')
+   d.className='line';title.style.cssText='cursor:pointer;overflow-wrap:anywhere'
+   title.textContent=r.provider+'　'+r.memo+'　保存 '+new Date(r.at).toLocaleString()
+   c.style.width='100%'
+   d.ontoggle=async()=>{if(!d.open){c.width=1;return}try{await paintFile(c,r.image)}catch{msg('画像を表示できません')}}
+   const save=document.createElement('button'),remove=document.createElement('button')
+   save.textContent='PNG保存';save.onclick=()=>downloadShot(r)
+   remove.textContent='削除';remove.onclick=async()=>{
+    if(!confirm('この画像を端末内の履歴から削除しますか？'))return
+    try{await transact('readwrite',s=>s.delete(r.id));await showShots()}catch{msg('削除できませんでした')}
+   }
+   d.append(title,c,save,remove);return d
+  }))
+ }
+ function downloadShot(r){
+  const a=document.createElement('a');a.href=URL.createObjectURL(r.image);a.download='relay-'+r.at+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+ }
+ const ready=()=>{$('draft').hidden=false;msg('保存前に画像と記録元を確認してください。')}
+ $('shotFile').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;e.target.value='';resetShot()
+  try{
+   if(!['image/png','image/jpeg','image/webp'].includes(f.type)||f.size>20000000)throw Error()
+   await paintFile($('preview'),f);ready()
+  }catch{msg('PNG・JPEG・WebPの20MB以下、3600万画素以下の画像を選択してください。')}
+ }
+ const grab=$('grab')
+ grab.disabled=!navigator.mediaDevices?.getDisplayMedia
+ if(grab.disabled)grab.textContent='撮影非対応・画像を選択'
+ grab.onclick=async()=>{
+  let stream
+  grab.disabled=true;resetShot()
+  try{
+   stream=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false})
+   const video=document.createElement('video');video.muted=true;video.playsInline=true;video.srcObject=stream
+   await Promise.race([(async()=>{await video.play();if(video.requestVideoFrameCallback)await new Promise(resolve=>video.requestVideoFrameCallback(resolve))})(),new Promise((_,reject)=>setTimeout(reject,10000))])
+   paint($('preview'),video,video.videoWidth,video.videoHeight);ready()
+  }catch{msg('撮影を中止しました。スクショの選択も使えます。')}
+  finally{stream?.getTracks().forEach(t=>t.stop());grab.disabled=false}
+ }
+ $('discard').onclick=resetShot
+ $('keep').onclick=async()=>{
+  $('keep').disabled=true
+  try{
+   const row={at:Date.now(),provider:$('provider').value,memo:$('memo').value}
+   row.image=await new Promise(resolve=>$('preview').toBlob(resolve,'image/png'))
+   if(!row.image)throw Error()
+   await transact('readwrite',s=>s.add(row));resetShot();await showShots();msg('端末内に保存しました。')
+  }catch{msg('保存できません。ブラウザの空き容量と保存設定を確認してください。')}
+  finally{$('keep').disabled=false}
+ }
+ showShots().catch(()=>msg('このブラウザでは履歴を読み込めません。'))
+})()
 </script></html>
