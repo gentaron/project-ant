@@ -12,13 +12,28 @@ nav a:hover{background:#364047;color:white}
 #monitor{margin-bottom:14px;background:linear-gradient(140deg,#20292f,#11171b)}
 #monitor h3{margin:0}html{scroll-behavior:smooth}#pulse{font:12px monospace;color:var(--b)}
 @media(max-width:820px){#links{grid-template-columns:1fr 1fr}#links a{padding:11px;font-size:13px}nav a{padding:7px}#links small{display:block}#links b{font-size:12px}}
-</style>
+#totals{display:flex;flex-wrap:wrap;gap:7px}#events>div{display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid #36434b;padding:12px 0;line-height:1.7;overflow-wrap:anywhere}#events a{flex:none}#events b{color:#91e2cf}#events div div div,#coverage{font-size:12px;color:#bac7d0}#activity summary{cursor:pointer}#activity input{width:100%;margin:6px 0}#activity .row{flex-wrap:wrap}</style>
 <header><strong>RELAY</strong><small>COMPUTE CONTROL　/　02</small><label class=load>↥ 観測 JSON<input hidden id=file type=file accept=".json"></label></header>
 <div class=row><h1>計算資源コントロール</h1><em>◉ PLAN ONLY　/　送信停止</em></div>
-<nav><a href="#usage">使用履歴</a><a href="#captures">画面履歴</a><a href="#monitor">接続監視</a><a href="#registry">リポジトリ</a><a href="#routing">経路制御</a><a href="#quantum">量子実機</a><label class=load>＋ ローカル台帳<input type=file hidden id=registryFile accept=".json"></label></nav>
+<nav><a href="#activity">資源別履歴</a><a href="#usage">リポジトリ別履歴</a><a href="#captures">画面履歴</a><a href="#monitor">接続監視</a><a href="#registry">リポジトリ</a><a href="#routing">経路制御</a><a href="#quantum">量子実機</a><label class=load>＋ ローカル台帳<input type=file hidden id=registryFile accept=".json"></label></nav>
 <section id=monitor><div class=row><h3>00　NETWORK TELEMETRY</h3><span id=pulse>照会中</span><button id=probe>↻ 再確認</button></div>
 <div id=links></div><p id=runtime>Ray / Covalent　試験結果未取得</p><div class=row><small id=watch>定期監視を確認中</small><a target="_blank" rel=noopener href="https://github.com/gentaron/project-ant/actions/workflows/watch.yml">監視ログ ↗</a></div>
 <p>60秒ごとに更新。カードを押すと提供元へ。HTTP OK は公開ページの応答、VERIFIED は認証済み（CircleCI 本人照会・IQM Garnet 構成取得）、NO KEY は未設定、AUTH は認証拒否。Ray・Covalent は監視用ランナーでの試験結果です。実行権限・空き枠は下の観測データで確認してください。</p></section>
+<section id="activity" style="margin:16px 0">
+<div class=row><h3>計算資源の使用履歴</h3><button id=syncRuns>再取得</button></div>
+<p id=fresh role=status>実行記録を取得中…</p>
+<div id=totals></div>
+<div class=row style="margin:16px 0"><select id=kind aria-label="使用資源"><option value="">すべてのジョブ</option><option>CircleCI</option><option>InstaBox</option><option>Ray</option><option>Covalent</option><option>量子実機</option><option>GitHub Actions</option></select><button id=saveJobs disabled>JSON保存</button></div>
+<div id=events style="max-height:400px;overflow:auto"></div>
+<p id=coverage></p>
+<small>15分ごとに再取得。RELAY監視・QALEA controls・Ascella・認証後のGarnetと指定先は各直近3実行、CircleCIは対象ごとに直近5パイプラインの先頭4ワークフローまで。重複ジョブは除外。RayとCovalentは同時利用あり。時刻はMYT。</small>
+<details style="margin:15px 0"><summary>本人用　非公開の測定履歴とCircleCIを照会</summary>
+<p>GitHubの対象リポジトリ限定・Actions読み取り専用のfine-grained tokenを利用します。入力値はこのタブのメモリだけで保持し、更新ごとにRELAYのサーバーからGitHubへ送ります。CircleCIにはサーバーの専用キーを使います。</p>
+<input id=labRepo placeholder="非公開リポジトリ名（所有者名を除く）" autocomplete=off aria-label="リポジトリ名">
+<input id=labKey type=password autocomplete=off placeholder="github_pat_…" aria-label="GitHub 読み取りキー">
+<div class=row><button id=unlock>本人用の集計を開始</button><button id=forget>解除して表示を消去</button></div>
+</details>
+</section>
 <main id=registry><aside><h3>01　REPOSITORIES <b id=count></b></h3><input type=search id=search placeholder="リポジトリを検索"><select id=scope aria-label="公開範囲"><option value="">すべて</option><option>public</option><option>private</option></select><div id=list></div></aside>
 <div class=stack><section class=board><h3>02　CONNECTION MATRIX</h3><div class=row><span id=repo></span><em id=vis></em></div>
 <svg viewBox="0 0 470 234" id=map></svg>
@@ -224,6 +239,67 @@ async function watch(){
 $('probe').onclick=poll;poll();watch();setInterval(poll,60000);setInterval(watch,300000)
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){poll();watch()}})
 </script><script>
+;(()=>{
+const el=id=>document.getElementById(id)
+let token='',repo='',seq=0,records=[],sources={}
+const clear=()=>{seq++;token=repo='';records=[];sources={};el('labRepo').value=el('labKey').value='';el('coverage').textContent='';el('fresh').textContent='本人用の表示を解除';draw()}
+function draw(){
+ const kind=el('kind').value
+ const match=(x,k)=>k==='量子実機'?x.devices.length:k===x.via||k===x.host||x.tags.some(t=>t.startsWith(k+' '))
+ const rows=records.filter(x=>!kind||match(x,kind))
+ const grid=el('totals'),box=el('events')
+ grid.replaceChildren();box.replaceChildren()
+ for(const k of ['CircleCI','InstaBox','Ray','Covalent','量子実機']){
+  const hits=records.filter(x=>match(x,k))
+  const b=document.createElement('button')
+  b.textContent=k+'　'+(hits.length||'—')
+  b.onclick=()=>{el('kind').value=k;draw()};grid.append(b)
+ }
+ if(!rows.length)box.textContent='この取得範囲に該当記録なし。未取得の接続先は下記を確認してください。'
+ for(const x of rows){
+  const row=document.createElement('div'),left=document.createElement('div'),link=document.createElement('a')
+  const via=x.via===x.host?x.via:x.via+' → '+x.host
+  const title=document.createElement('b');title.textContent=[via,...x.tags,...x.devices].join('　/　')
+  const detail=document.createElement('div')
+  detail.textContent=[new Date(x.at).toLocaleString('ja-JP',{timeZone:'Asia/Kuala_Lumpur'}),x.repo,x.job,'ジョブ '+x.state].join(' · ')
+  left.append(title,detail);row.append(left,link);box.append(row)
+  link.target='_blank';link.rel='noopener noreferrer';link.textContent='詳細 ↗'
+  link.href=x.via==='CircleCI'?'https://app.circleci.com/pipelines/github/gentaron/'+encodeURIComponent(x.repo):'https://github.com/gentaron/'+encodeURIComponent(x.repo)+'/actions/runs/'+x.run+'/job/'+x.id
+ }
+ el('saveJobs').disabled=!rows.length
+ el('saveJobs').onclick=()=>download('relay-jobs',{sources,rows})
+}
+async function sync(){
+ const id=++seq
+ el('fresh').textContent='照会中…'
+ try{
+  const r=await fetch('/api/activity'+(token?'?personal=1':''),{headers:token?{Authorization:'Bearer '+token,'X-Relay-Repo':repo}:{},redirect:'error',credentials:'omit',signal:AbortSignal.timeout(22000)})
+  if(!r.ok)throw Error(r.status)
+  const d=await r.json()
+  if(id!==seq)return
+  records=d.rows;sources=d.status;draw()
+  el('fresh').textContent=(token?'本人用':'公開')+' · '+records.length+' ジョブ · '+new Date(d.time).toLocaleString('ja-JP',{timeZone:'Asia/Kuala_Lumpur'})+' MYT'
+  el('coverage').textContent=Object.entries(sources).map(([k,v])=>k+' '+v).join('　／　')+(token?'':'　／　IQM・非公開履歴は本人用で取得')
+ }catch(e){
+  if(id!==seq)return
+  if(token&&['400','403'].includes(e.message))clear()
+  el('fresh').textContent='更新失敗 '+e.message+(records.length?' · 前回分を表示中':' · 認証・接続を確認')
+ }
+}
+el('kind').onchange=draw;el('syncRuns').onclick=sync
+el('unlock').onclick=()=>{
+ const k=el('labKey').value.trim(),r=el('labRepo').value.trim()
+ clear()
+ if(!/^github_pat_[a-zA-Z0-9_]+$/.test(k)||!/^[-a-zA-Z0-9_.]+$/.test(r)){el('fresh').textContent='リポジトリ名と専用キーを確認してください';return}
+ token=k;repo=r;sync()
+}
+el('forget').onclick=()=>{clear();sync()}
+window.addEventListener('pagehide',clear)
+window.addEventListener('pageshow',e=>{if(e.persisted)sync()})
+sync();setInterval(()=>{if(!document.hidden)sync()},900000)
+})()
+</script>
+<script>
 ;(()=>{
  const msg=s=>$('shotMsg').textContent=s
  const db=new Promise((resolve,reject)=>{
