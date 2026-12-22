@@ -40,8 +40,8 @@ nav a:hover{background:#364047;color:white}
 <small><b>● 候補</b>　<em>● 選択中</em>　○ 未取得・除外</small></section>
 <section><div class=row><small>03　GITHUB ACTIONS</small><button id=refresh>↻ 履歴取得</button></div><div id=history></div><div id=bars></div><p id=model></p><button id=apply hidden>推定値を反映</button></section>
 <section><h3>04　QUANTUM　/　実機モニター</h3><div id=quantum></div><div id=qpu></div><p>実機の状態は観測ファイルから表示。CI の代替先には使用しません。</p></section></div>
-<div class=stack><section><h3>05　ROUTE SELECTOR</h3><div class=row>実行時間 <output id=duration></output></div><input aria-label=実行秒数 id=seconds type=range min=1 max=3600 value=300><div id=routing></div><div id=pools></div><button class=primary id=auto>全候補で最適化　→</button><div id=decision></div><p id=reason></p><button id=save>↓ 計画 JSON</button><p id=err></p></section>
-<section><h3>06　INTERLOCKS</h3><p>無料枠の予備 10%　/　有効期限 300 秒<br>公開は GitHub 優先、非公開は最短完了順。Ray・Covalent は選択したワーカー内で実行。</p><button id=example>観測テンプレート ↓</button><p id=source>観測データ未読込</p></section></div></main>
+<div class=stack><section><h3>05　ROUTE SELECTOR</h3><div class=row>実行時間 <output id=duration></output></div><input aria-label=実行秒数 id=seconds type=range min=1 max=3600 value=300><div id=routing><label>配分方針 <select id=policy><option value=default>公開は GitHub 優先</option><option value=fast>最短完了</option><option value=reserve>残り枠の消費率を最小化</option></select></label></div><div id=pools></div><button class=primary id=auto>全候補で最適化　→</button><div id=decision></div><p id=reason></p><button id=save>↓ 計画 JSON</button><p id=err></p></section>
+<section><h3>06　INTERLOCKS</h3><p>無料枠の予備 10%　/　有効期限 300 秒<br>既定は公開 GitHub 優先、非公開は最短完了順。計画のみ。予約・投入なし。Ray・Covalent は選択したワーカー内で実行。</p><button id=example>観測テンプレート ↓</button><p id=source>観測データ未読込</p></section></div></main>
 <section id="usage" style="margin:14px 0">
 <div class=row><h3>使用履歴　/　GitHub Actions</h3><button id=again>更新</button></div>
 <p id=which></p>
@@ -145,20 +145,28 @@ function evaluate(id){
  if(!fresh(p.observed_at)||![p.remaining_seconds,p.max_job_seconds,p.free_slots,p.queue_seconds,p.overhead_seconds].every(x=>Number.isSafeInteger(x)&&x>=0&&x<1e12))return no('期限切れ・値不正')
  const stats='空き '+p.free_slots+'　待ち '+p.queue_seconds+'s　残 '+p.remaining_seconds+'s'
  let why=''
- const required=+$('seconds').value+p.overhead_seconds
+ const duration=Number($('seconds').value)
+ if(!Number.isSafeInteger(duration)||duration<1||duration>3600||!['public','private'].includes(item.visibility))return no('入力不正')
+ const required=duration+p.overhead_seconds
  if(![p.free_plan,p.hard_stop_verified,p.permitted_ci].every(v=>v===true)||!p.authorized_repos.includes(item.repo))why='無料枠・停止条件・権限未確認'
  else if(id==='instabox'&&p.github_control_available!==true)why='GitHub 制御不可'
  else if(item.visibility==='private'&&p.private_isolation_verified!==true)why='隔離未確認'
  else if(required>Math.min(p.max_job_seconds,Math.floor(p.remaining_seconds*9/10)))why='容量不足'
  else if(!p.free_slots)why='空きなし'
- return {id,stats,why,eta:required+p.queue_seconds}
+ return {id,stats,why,eta:required+p.queue_seconds,required,share:required/Math.max(1,p.remaining_seconds),expires:p.observed_at+300}
+}
+function route(rows,policy){
+ const valid=rows.filter(x=>!x.why).sort((a,b)=>
+  (policy==='reserve' ? a.share-b.share : 0)||a.eta-b.eta||a.share-b.share)
+ const winner=(policy==='default'&&item.visibility==='public'&&valid.find(x=>x.id===ids[0]))||valid[0]
+ return {valid,winner}
 }
 function render(){
- const rows=ids.map(evaluate),valid=rows.filter(x=>!x.why).sort((a,b)=>a.eta-b.eta)
- const winner=(item.visibility==='public'&&valid.find(x=>x.id===ids[0]))||valid[0]
+ const rows=ids.map(evaluate),{valid,winner}=route(rows,$('policy').value)
+ $('save').disabled=!winner
  $('duration').textContent=$('seconds').value+' 秒'
  $('decision').textContent=winner?winner.id+' / '+winner.eta+'s':'HOLD'
- $('reason').textContent=winner?'予想完了までの秒数。選択した候補のみ計画に保存します。':'条件を満たす接続先がありません。観測値と除外設定を確認してください。'
+ $('reason').textContent=winner?`実行枠 ${winner.required} 秒（残量の ${(winner.share*100).toFixed(2)}%）・最短との差 +${winner.eta-Math.min(...valid.map(x=>x.eta))} 秒・観測期限まで ${Math.max(0,winner.expires-now())} 秒`:'条件を満たす接続先がありません。観測値と除外設定を確認してください。'
  $('map').innerHTML='<g transform="translate(88 117)"><circle r="76" fill="#141d23" stroke="#52616b" stroke-width="6" stroke-dasharray="2 6"/><circle r="64" fill="none" stroke="#f87b41" stroke-width="3" stroke-dasharray="85 16"/><text text-anchor="middle" y="-10" font-size="12">CI / BUS</text><text text-anchor="middle" y="22" font-size="29">'+valid.length+' / 3</text></g>'+rows.map((r,i)=>{
  const y=41+i*76,c=r===winner?'#ff793e':r.why?'#65737d':'#73e5cc'
  return '<path d="M165 117 H185 L220 '+y+' H258" fill="none" stroke="'+c+'" stroke-width="3"/><rect x="258" y="'+(y-31)+'" width="207" height="62" rx="4" fill="#192127" stroke="'+c+'"/><circle cx="276" cy="'+y+'" r="5" fill="'+c+'"/><text x="291" y="'+(y-3)+'" font-size="17">'+names[i]+'</text><text x="291" y="'+(y+17)+'" font-size="13">'+(r.why?off.has(r.id)?'OFF':'STANDBY':'ETA '+r.eta+' s')+'</text>'}).join('')
@@ -177,7 +185,7 @@ function init(data){
  ids.forEach((id,i)=>{
  const d=document.createElement('div');d.className='line';d.innerHTML='<label><input type=checkbox checked> '+names[i]+'</label><p id="stat'+i+'"></p>'
  d.querySelector('input').onchange=e=>{off[e.target.checked?'delete':'add'](id);render()};$('pools').append(d)})
- $('search').oninput=$('scope').onchange=list;$('seconds').oninput=render;$('refresh').onclick=refresh
+ $('search').oninput=$('scope').onchange=list;$('policy').onchange=render;$('seconds').oninput=render;$('refresh').onclick=refresh
  $('apply').onclick=()=>{$('seconds').value=prediction;render()}
  $('auto').onclick=()=>{off.clear();document.querySelectorAll('#pools input').forEach(x=>x.checked=true);render()}
  $('file').onchange=async e=>{
@@ -187,9 +195,9 @@ function init(data){
  obs=x;$('source').textContent=f.name+' / 手動観測・真偽未検証';$('err').textContent=''
  }catch{obs={pools:[],qpu:[]};$('err').textContent='形式不正。観測を解除しました';$('source').textContent='未読込'}
  e.target.value='';select(item)}
- $('save').onclick=()=>{let w=render();download('relay-plan',{job_id:crypto.randomUUID(),job:{repo:item.repo,private:item.visibility==='private',kind:'ci',estimated_seconds:+$('seconds').value,status:'not-dispatched'},pools:w?obs.pools.filter(p=>p.provider===w.id):[]})}
+ $('save').onclick=()=>{let w=render();if(!w)return;download('relay-plan',{job_id:crypto.randomUUID(),job:{repo:item.repo,private:item.visibility==='private',kind:'ci',estimated_seconds:+$('seconds').value,status:'not-dispatched'},pools:obs.pools.filter(p=>p.provider===w.id)})}
  $('example').onclick=()=>download('observations',{pools:ids.map(provider=>({provider,observed_at:0,remaining_seconds:0,max_job_seconds:0,free_slots:0,queue_seconds:0,overhead_seconds:0,authorized_repos:[],free_plan:false,hard_stop_verified:false,permitted_ci:false,private_isolation_verified:false,github_control_available:false})),qpu:devices.map(name=>({name,status:'unknown',observed_at:0,queue:null})),history:{}})
- select(inventory.find(x=>x.repo==='gentaron/VAIZ')||inventory[0]);setInterval(render,1000)
+ select(inventory.find(x=>x.repo==='gentaron/VAIZ')||inventory[0]);setInterval(()=>{if(!document.hidden)render()},1000)
 }
 init(inventory)
 $('registryFile').onchange=async e=>{
@@ -236,7 +244,8 @@ async function watch(){
   $('watch').textContent='15 MIN / '+(Date.now()-Date.parse(job.created_at)>2700000?'遅延・要確認':job.conclusion||job.status)+' · '+new Date(job.created_at).toLocaleString()
  }catch{$('runtime').textContent='Ray / Covalent　試験結果未取得';$('watch').textContent='定期監視の履歴未取得'}
 }
-$('probe').onclick=poll;poll();watch();setInterval(poll,60000);setInterval(watch,300000)
+$('probe').onclick=poll;poll();watch();setInterval(()=>{if(!document.hidden)poll()},60000);setInterval(()=>{if(!document.hidden)watch()},300000)
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(item)render();poll()}})
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){poll();watch()}})
 </script><script>
 ;(()=>{
