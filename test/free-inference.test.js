@@ -26,3 +26,17 @@ test('durable reservation must succeed before external calls',async()=>{let f=fi
 test('inflight survives process failures and blocks further calls',async()=>{let f=fixture({...base(),inflight:true});await assert.rejects(run(req,f.options),/safety_lock/);assert.equal(f.calls.length,0)})
 test('Groq default disabled even if API key supplied',async()=>{let f=fixture();await assert.rejects(run({prompt:'test',provider:'groq'},{...f.options,env:{...env,GROQ_API_KEY:'test'}}),/free_quota/);assert.equal(f.calls.length,0)})
 test('two concurrent callers with CAS only one reserves',async()=>{let f=fixture();let r=await Promise.allSettled([run(req,f.options),run(req,f.options)]);assert.equal(r.filter(x=>x.status==='fulfilled').length,1);assert.equal(f.calls.filter(x=>x.opts.method==='POST').length,1)})
+
+test('oversized plan halts before second inference',async()=>{
+ const f=fixture(base(),{body:{usage:{total_tokens:3601,cost:0}}})
+ await assert.rejects(run({...req,mode:'agent'},f.options),/reservation_exceeded/)
+ assert.equal(f.calls.filter(c=>!c.url.endsWith('/key')).length,1)
+ assert.equal(f.state().halted,true)
+})
+test('a slow inference retains its entire quota window after completion',async()=>{
+ const f=fixture()
+ let time=now
+ const send=f.options.fetcher
+ await run(req,{...f.options,clock:()=>time,fetcher:async(...a)=>{time+=31000;return send(...a)}})
+ assert.equal(f.state().events[0].time,time)
+})
