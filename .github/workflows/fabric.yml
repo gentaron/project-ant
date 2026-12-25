@@ -50,7 +50,7 @@ env:
   ISOLATE: >-
     sudo unshare --net --ipc --pid --fork --mount-proc
     setpriv --reuid=65534 --regid=65534 --clear-groups --no-new-privs --inh-caps=-all --bounding-set=-all
-    env -i PATH=/usr/bin:/bin HOME=/tmp/fabric TMPDIR=/tmp/fabric
+    env -i -C /tmp/fabric PATH=/usr/bin:/bin HOME=/tmp/fabric TMPDIR=/tmp/fabric
     python3 -I /opt/fabric/engine/fabric/engine.py
 
 jobs:
