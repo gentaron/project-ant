@@ -76,6 +76,7 @@ async function handler(req,res){
  }else res.setHeader('Cache-Control','public, max-age=0, s-maxage=890')
  const sources={
   'RELAY':actions('project-ant','watch.yml',3,h),
+  'Fabric':actions('project-ant','fabric.yml',1,h),
   'QALEA':actions('QALEA','cloud.yml',3,h),
   'Quandela':actions('QALEA','ascella-one.yml',3,h),
   'CircleCI / QALEA':circle('QALEA',owner)

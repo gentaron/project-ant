@@ -1,0 +1,204 @@
+name: RELAY fabric
+
+# One job file, up to 18 machines, one checked result.
+# Run it here from the Actions page, or call it from another public repository
+# (see README.md). Job code never sees a token or the network.
+on:
+  workflow_dispatch:
+    inputs:
+      job:
+        description: Job file in this repository
+        default: fabric/jobs/polygon.py
+      size:
+        description: Problem size passed to the job
+        type: number
+        default: 18
+      shards:
+        description: Machines (1-18)
+        type: number
+        default: 18
+      runner:
+        type: choice
+        options: [ubuntu-24.04, ubuntu-24.04-arm]
+        default: ubuntu-24.04
+  workflow_call:
+    inputs:
+      job: { type: string, required: true }
+      size: { type: number, required: true }
+      shards: { type: number, default: 18 }
+      runner: { type: string, default: ubuntu-24.04 }
+      engine_ref: { type: string, required: true }
+  pull_request:
+    paths: ['fabric/**', 'test/**', 'public/**', 'api/**', 'lib/**', 'vercel.json', '.github/workflows/fabric.yml']
+
+permissions: {}
+
+concurrency:
+  group: relay-fabric-${{ github.repository }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  JOB: ${{ inputs.job || 'fabric/jobs/polygon.py' }}
+  SIZE: ${{ inputs.size || 20 }}
+  SHARDS: ${{ inputs.shards || 18 }}
+  # No network, no token, no sudo, no inherited environment, own process space.
+  ISOLATE: >-
+    sudo unshare --net --ipc --pid --fork --mount-proc
+    setpriv --reuid=65534 --regid=65534 --clear-groups --no-new-privs --inh-caps=-all --bounding-set=-all
+    env -i PATH=/usr/bin:/bin HOME=/tmp/fabric TMPDIR=/tmp/fabric
+    python3 -I /opt/fabric/engine/fabric/engine.py
+
+jobs:
+  test:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: node --test test/*.test.js
+
+  plan:
+    needs: test
+    if: ${{ !cancelled() && (needs.test.result == 'success' || needs.test.result == 'skipped') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: job
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: gentaron/project-ant
+          ref: ${{ inputs.engine_ref || github.sha }}
+          persist-credentials: false
+          path: engine
+      - name: Check inputs and lay out read-only code
+        env:
+          RUNNER_LABEL: ${{ inputs.runner || 'ubuntu-24.04' }}
+        run: |
+          [[ "$JOB" =~ ^[A-Za-z0-9_][A-Za-z0-9_/.-]*\.py$ && "$JOB" != *..* ]]
+          [[ "$SIZE" =~ ^[0-9]{1,9}$ && "$SHARDS" =~ ^([1-9]|1[0-8])$ ]]
+          [[ "$RUNNER_LABEL" =~ ^(ubuntu-24.04|ubuntu-24.04-arm)$ ]]
+          sudo mkdir -p /opt/fabric
+          sudo cp -r job engine /opt/fabric/
+          sudo chown -R root:root /opt/fabric
+          sudo chmod -R u=rwX,go=rX /opt/fabric
+          sudo install -d -o 65534 -g 65534 /tmp/fabric
+          test -f "/opt/fabric/job/$JOB"
+      - name: Plan
+        id: plan
+        run: |
+          $ISOLATE plan "/opt/fabric/job/$JOB" --size "$SIZE" --shards "$SHARDS" > plan.json
+          cat plan.json
+          matrix="$(jq -ce '.matrix | select(length >= 1 and length <= 18 and all(type == "number"))' plan.json)"
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
+  shard:
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    runs-on: ${{ inputs.runner || 'ubuntu-24.04' }}
+    timeout-minutes: 350
+    permissions:
+      contents: read
+    strategy:
+      # Keep finished shards: "Re-run failed jobs" then repeats only what broke.
+      fail-fast: false
+      max-parallel: 18
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: job
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: gentaron/project-ant
+          ref: ${{ inputs.engine_ref || github.sha }}
+          persist-credentials: false
+          path: engine
+      - name: Lay out read-only code
+        run: &layout |
+          sudo mkdir -p /opt/fabric
+          sudo cp -r job engine /opt/fabric/
+          sudo chown -R root:root /opt/fabric
+          sudo chmod -R u=rwX,go=rX /opt/fabric
+          sudo install -d -o 65534 -g 65534 /tmp/fabric
+      - name: Compute
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: $ISOLATE run "/opt/fabric/job/$JOB" --size "$SIZE" --shards "$SHARDS" --shard "$SHARD" --out /tmp/fabric/out
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: shard-${{ matrix.shard }}
+          path: /tmp/fabric/out/shard-${{ matrix.shard }}.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  merge:
+    needs: shard
+    if: ${{ !cancelled() && needs.shard.result == 'success' }}
+    runs-on: ${{ inputs.runner || 'ubuntu-24.04' }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: job
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: gentaron/project-ant
+          ref: ${{ inputs.engine_ref || github.sha }}
+          persist-credentials: false
+          path: engine
+      - name: Lay out read-only code
+        run: *layout
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: shard-*
+          path: shards
+          merge-multiple: true
+      - name: Check every shard and merge
+        run: |
+          sudo cp -r shards /tmp/fabric/out
+          sudo chown -R 65534:65534 /tmp/fabric/out
+          $ISOLATE merge "/opt/fabric/job/$JOB" --size "$SIZE" --shards "$SHARDS" --out /tmp/fabric/out
+      - name: Summary
+        run: |
+          { echo '```json'; head -c 20000 /tmp/fabric/out/report.json; echo; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: report
+          path: /tmp/fabric/out/report.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 90
+
+  # Signs the report with this workflow's identity. No job code runs here.
+  attest:
+    needs: merge
+    if: ${{ !cancelled() && needs.merge.result == 'success' && github.event.pull_request.head.repo.fork != true }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: report
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: report.json
