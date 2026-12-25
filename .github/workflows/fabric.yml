@@ -17,6 +17,10 @@ on:
         description: Machines (1-18)
         type: number
         default: 18
+      minutes:
+        description: Stop a machine after this many minutes (up to 350)
+        type: number
+        default: 60
       runner:
         type: choice
         options: [ubuntu-24.04, ubuntu-24.04-arm]
@@ -26,6 +30,7 @@ on:
       job: { type: string, required: true }
       size: { type: number, required: true }
       shards: { type: number, default: 18 }
+      minutes: { type: number, default: 60 }
       runner: { type: string, default: ubuntu-24.04 }
       engine_ref: { type: string, required: true }
   pull_request:
@@ -106,7 +111,7 @@ jobs:
     needs: plan
     if: ${{ !cancelled() && needs.plan.result == 'success' }}
     runs-on: ${{ inputs.runner || 'ubuntu-24.04' }}
-    timeout-minutes: 350
+    timeout-minutes: ${{ inputs.minutes || 10 }}
     permissions:
       contents: read
     strategy:

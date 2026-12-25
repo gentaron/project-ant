@@ -59,7 +59,10 @@ def chords(n):
 
 
 def units(n):
-    """One unit per non-crossing pair of first chords, plus one for smaller sets."""
+    """Subtrees of the walk, split until none is estimated above 1/600 of the whole.
+
+    "3.17" is every set that starts with chords 3 and 17; "3.17=" is that set alone.
+    """
     check(n)
     c = chords(n)
 
@@ -67,20 +70,26 @@ def units(n):
         (a, b), (x, y) = p, q
         return not (a < x < b < y or x < a < y < b)
 
-    out = [{"id": "small", "cost": 1.0}]
-    for i in range(len(c)):
-        later = [j for j in range(i + 1, len(c)) if clear(c[i], c[j])]
-        for j in later:
-            left = sum(1 for k in later if k > j and clear(c[j], c[k]))
-            out.append({"id": f"{i}.{j}", "cost": round(1.14 ** left, 3)})
+    later = [[j for j in range(i + 1, len(c)) if clear(c[i], c[j])] for i in range(len(c))]
+    todo = [((i,), tuple(later[i])) for i in range(len(c))]
+    cut = sum(1.14 ** len(left) for _, left in todo) / 600
+    out = [{"id": "=", "cost": 1.0}]
+    while todo:
+        prefix, left = todo.pop()
+        name, cost = ".".join(map(str, prefix)), 1.14 ** len(left)
+        if cost <= cut or not left:
+            out.append({"id": name, "cost": round(cost, 3)})
+            continue
+        out.append({"id": name + "=", "cost": 1.0})
+        todo += [((*prefix, j), tuple(k for k in left if k > j and clear(c[j], c[k]))) for j in left]
     return out
 
 
 def run(unit, n, workdir):
     lib = ctypes.CDLL(str(Path(workdir) / "polygon.so"))
     count = (ctypes.c_uint64 * len(shapes(n)))()
-    prefix = [] if unit == "small" else [int(x) for x in unit.split(".")]
-    limit = n - 3 if prefix else 1
+    prefix = [int(x) for x in unit.rstrip("=").split(".") if x]
+    limit = len(prefix) if unit.endswith("=") else n - 3
     if lib.polygon_walk(n, (ctypes.c_int * max(1, len(prefix)))(*prefix), len(prefix), limit, table(n), count):
         raise RuntimeError(f"unit {unit} rejected")
     return {str(i): v for i, v in enumerate(count) if v}

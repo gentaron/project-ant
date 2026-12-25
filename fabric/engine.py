@@ -11,6 +11,7 @@ worker. Machines never talk to each other: each derives the same assignment.
 """
 
 import argparse
+import faulthandler
 import hashlib
 import importlib.util
 import json
@@ -21,6 +22,7 @@ import random
 import sys
 import tempfile
 import time
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 MAX_SHARDS = 20
@@ -77,6 +79,7 @@ _execute.job = None
 
 
 def _start(path):
+    faulthandler.enable()
     _execute.job = load(path)
 
 
@@ -87,8 +90,9 @@ def execute(path, plan, units):
             plan.job.prepare(workdir)
         tasks = [(u, plan.size, workdir) for u in units]
         out, cpu = {}, 0.0
-        with multiprocessing.get_context("spawn").Pool(os.cpu_count(), _start, (str(path),)) as pool:
-            for unit, result, seconds in pool.imap_unordered(_execute, tasks):
+        # An executor, not Pool: Pool waits forever when a worker process is killed.
+        with ProcessPoolExecutor(os.cpu_count(), multiprocessing.get_context("spawn"), _start, (str(path),)) as pool:
+            for unit, result, seconds in pool.map(_execute, tasks):
                 out[unit] = result
                 cpu += seconds
     return out, cpu

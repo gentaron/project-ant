@@ -60,7 +60,7 @@ jobs:
 
 ## 限界
 
-- 1ジョブは最長350分。同時20台の枠は自分の全リポジトリで共有するので、2台分を残している。
+- 1台の制限時間は既定60分、最長350分（`minutes` で指定）。同時20台の枠は自分の全リポジトリで共有するので、2台分を残している。
 - [GitHub Actions の追加規約](https://docs.github.com/en/site-policy/github-terms/github-terms-for-additional-products-and-features)は、リポジトリのソフトウェアと関係のない用途を禁じている。計算は、そのコードがあるリポジトリの開発・検証として流す。
 - GPU は未対応。
 

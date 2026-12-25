@@ -52,3 +52,10 @@ test('every action is pinned to a full commit',()=>{
  const dir=join(root,'.github/workflows')
  for(const f of readdirSync(dir))for(const [,ref] of readFileSync(join(dir,f),'utf8').matchAll(/^\s*(?:- )?uses:\s*(\S+)/gm))assert.match(ref,/@[a-f0-9]{40}$/,f+': '+ref)
 })
+test('a killed worker process is an error, not an endless wait',{skip},t=>{
+ const dir=mkdtempSync(join(tmpdir(),'relay-'));t.after(()=>rmSync(dir,{recursive:true,force:true}))
+ const bad=join(dir,'bad.py')
+ writeFileSync(bad,'import os\ndef units(n): return [{"id":str(i),"cost":1} for i in range(n)]\ndef run(u,n,w): os.kill(os.getpid(),9)\ndef merge(r,n): return {"ok":True}\n')
+ const r=spawnSync('python3',['-I',join(root,'fabric/engine.py'),'run',bad,'--size','4','--shards','1','--shard','0','--out',join(dir,'out')],{encoding:'utf8',timeout:30000})
+ assert.equal(r.error,undefined);assert.equal(r.signal,null);assert.notEqual(r.status,0)
+})
