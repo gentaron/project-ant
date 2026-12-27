@@ -1,0 +1,123 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RELAY / チャット</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b111a;color:#e8eef7;font:15px/1.7 system-ui;display:flex;height:100dvh}
+button,input,select,textarea{font:inherit;color:inherit;border:1px solid #304050;background:#151f2d;border-radius:12px;padding:9px 14px;max-width:100%}
+button,select{cursor:pointer}button:hover,a:hover{border-color:#75eed2;color:#75eed2}button:disabled{opacity:.5}
+a,small{color:#90b2bf;text-decoration:none}aside{background:#101824;width:260px;padding:22px;overflow:auto}
+aside button{width:100%;text-align:left;margin-bottom:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+main{flex:1;min-width:0;display:flex;flex-direction:column}header,nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}header{padding:12px 4%;border-bottom:1px solid #22303c}
+b{letter-spacing:.16em;color:#75eed2;margin-right:auto}#scroll{overflow:auto;flex:1}
+section,footer{width:min(94%,780px);margin:auto;padding:16px 0}
+h1{font-size:clamp(23px,4vw,34px);line-height:1.4;margin:12px 0}#intro{margin:10vh auto 4vh}p{color:#9aafc1}
+article{white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0 24px}
+.mine{background:#203147;border-radius:18px 18px 3px 18px;padding:12px 17px;margin-left:auto;max-width:85%;width:fit-content}
+form{border:1px solid #405367;background:#141f2d;border-radius:20px;padding:10px}textarea{border:none;resize:vertical;background:transparent;width:100%;min-height:52px}
+#send{background:#75eed2;color:#092020;margin-left:auto;font-weight:700}#auth{padding:10px 4%;text-align:right}small{font-size:12px}#menu{display:none}
+@media(max-width:740px){aside{display:none;position:fixed;inset:60px 0 0;width:100%;z-index:2}aside.open{display:block}#menu{display:block}button,select{padding:7px 10px;font-size:13px}#intro{margin-top:4vh}textarea{font-size:16px}footer{padding:8px 0}}
+</style>
+<aside><a href="/">← 計算資源管理</a><p>このタブの会話</p><div id="history"></div><button id="clear">履歴を消去</button></aside>
+<main><header><button id="menu">履歴</button><b>RELAY</b><button id="fresh">＋ 新規</button><button id="settings">接続設定</button></header>
+<div id="auth" hidden><input type="password" id="key" autocomplete="off" placeholder="RELAY アクセストークン"><button id="check">接続確認</button><div id="info"></div></div>
+<div id="scroll"><section><div id="intro"><b>RELAY / COMPUTE</b><h1>どんなタスクを進めますか？</h1><p>接続状況と履歴はキー不要。AIへの依頼には接続設定が必要です。</p><nav><button id="health">接続状況を確認</button><button id="activity">最近の実行履歴</button></nav></div><div id="log" aria-live="polite"></div></section></div>
+<footer><form><textarea rows="2" aria-label="タスク" placeholder="質問や依頼を入力…"></textarea><nav>
+<select id="route" aria-label="実行先"><option value="cpu">CPU 自動</option><option value="neutrino">Neutrino-2</option><option value="gsq">GSQ / RCO</option><option value="d1">d1 分類</option><option value="auto">無料外部 API</option><option value="groq">Groq</option><option value="openrouter">OpenRouter</option></select>
+<select id="mode" aria-label="処理"><option value="chat">会話</option><option value="agent">計画＋回答</option></select>
+<button id="send">送信 ↑</button></nav></form>
+<small id="hint"></small></footer></main>
+<script>
+const $=s=>document.querySelector(s), box=$('textarea'), route=$('#route'), mode=$('#mode')
+let threads=JSON.parse(sessionStorage.getItem('relay.chats')||'[[]]'), current=0, job
+function add(parent,tag,value,cls=''){
+ const el=document.createElement(tag)
+ el.textContent=value
+ el.className=cls
+ parent.append(el)
+ return el
+}
+function render(){
+ const items=threads[current]
+ $('#intro').hidden=!!items.length
+ $('#history').replaceChildren()
+ threads.forEach((t,i)=>{
+  const b=add($('#history'),'button',(i===current?'● ':'')+(t[0]?.q||'新しい会話'))
+  b.onclick=()=>{current=i;$('aside').classList.remove('open');render()}
+ })
+ $('#log').replaceChildren()
+ for(const x of items){
+  add($('#log'),'article',x.q,'mine')
+  add($('#log'),'small',x.label)
+  add($('#log'),'article',x.a)
+  if(x.failed)add($('#log'),'button','入力に戻す').onclick=()=>{box.value=x.q;box.focus()}
+ }
+ $('#send').textContent=job?'停止 ■':'送信 ↑'
+ $('#scroll').scrollTop=$('#scroll').scrollHeight
+ try{sessionStorage.setItem('relay.chats',JSON.stringify(threads.map(t=>t.map(x=>x.pending?{q:x.q,label:'中断',a:'再読み込みで切断しました',failed:true}:x))))}catch{$('#hint').textContent='履歴を保存できません'}
+}
+const external=()=>['auto','openrouter','groq'].includes(route.value)
+route.onchange=()=>{
+ mode.disabled=!external()
+ if(mode.disabled)mode.value='chat'
+ $('#hint').textContent=(external()?'外部APIに送信':'自己管理CPUのみ')+' · 同じ会話の直近の文脈を含む · Shift＋Enter で改行'
+}
+$('#settings').onclick=()=>$('#auth').hidden=!$('#auth').hidden
+$('#menu').onclick=()=>$('aside').classList.toggle('open')
+$('#fresh').onclick=()=>{if(job)return;if(threads[0].length)threads.unshift([]);threads.length=Math.min(20,threads.length);current=0;box.value='';$('aside').classList.remove('open');render()}
+$('#clear').onclick=()=>{if(job)return;threads=[[]];current=0;$('#key').value=box.value=$('#info').textContent='';render()}
+async function request(path,data,signal){
+ const headers={}
+ if(path==='cpu'||path==='inference'){
+  if(location.origin==='http://127.0.0.1:8787'&&path==='cpu')headers.Authorization='Bearer local';else if(!$('#key').value){$('#auth').hidden=false;throw Error('接続設定にアクセストークンを入力してください')}
+  headers.Authorization||='Bearer '+$('#key').value
+ }
+ if(data)headers['Content-Type']='application/json'
+ const res=await fetch('/api/'+path,{headers,method:data?'POST':'GET',body:JSON.stringify(data),signal})
+ const d=await res.json()
+ if(!res.ok)throw Error(res.status===403?'認証失敗またはサーバー側の設定が未完了です':d.error||'接続失敗')
+ return d
+}
+$('#check').onclick=async()=>{
+ try{$('#info').textContent=JSON.stringify(await request(external()?'inference':'cpu'))}
+ catch(e){$('#info').textContent=e.message}
+}
+const bytes=s=>new TextEncoder().encode(s).length
+async function submit(q){
+ if(job||!q)return
+ if(/^(接続状況|稼働状況|状態確認)/.test(q))q='/health'
+ if(/^(実行履歴|最近の実行)/.test(q))q="/activity"
+ const t=threads[current], provider=route.value, cloud=external()
+ let prompt=q
+ if(bytes(q)>1600){$('#hint').textContent='入力は1600バイト以内にしてください';return}
+ for(const prev of [...t].reverse()){
+  if(prev.failed||prev.provider!==provider)continue
+  const pair='User: '+prev.q+'\nAssistant: '+prev.a+'\n'
+  const next=pair+(prompt===q?'User: ':'')+prompt
+  if(bytes(next)>1600)break
+  prompt=next
+ }
+ const x={q,provider,pending:true,label:'実行中',a:'応答を待っています…'}
+ t.push(x)
+ job=new AbortController()
+ box.value=''
+ render()
+ try{
+  if(q==='/health'||q==='/activity'){
+   const d=await request(q.slice(1),undefined,job.signal)
+   x.provider='monitor'
+   x.a=q==='/health'?d.rows.map(r=>r.name+'　'+r.state).join('\n'):Object.entries(d.status).map(([k,v])=>k+'　'+v).join('\n')+'\n'+d.rows.slice(0,6).map(r=>[r.at,r.via,r.repo,r.state||r.status].filter(Boolean).join(' · ')).join('\n')
+   x.label='RELAY  /  '+new Date(d.time).toLocaleString()
+  }else{
+   const d=await request(cloud?'inference':'cpu',{prompt,provider,mode:mode.value},job.signal)
+   x.a=d.text
+   x.label=[d.provider,d.model,d.elapsed_ms&&d.elapsed_ms+' ms',prompt===q?'単独入力':'文脈あり'].filter(Boolean).join(' · ')
+  }
+ }catch(e){x.failed=true;x.label='未完了';x.a=job.signal.aborted?'受信を停止しました。送信済み処理は続く場合があります。':e.message}
+ finally{x.pending=false;job=null;render()}
+}
+$('#health').onclick=()=>submit('/health')
+$('#activity').onclick=()=>submit('/activity')
+$('form').onsubmit=e=>{e.preventDefault();if(job)job.abort();else submit(box.value.trim())}
+box.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!job)submit(box.value.trim())}}
+route.onchange()
+render()
+</script></html>
