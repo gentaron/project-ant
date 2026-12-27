@@ -63,6 +63,7 @@ test('a run is sent once, with fixed size and place',async()=>{
  const h=hub(), {request}=await start({job:'simulate',params:{monthly:1}},{env,...h})
  const sent=JSON.parse(h.calls.at(-1).body)
  assert.match(request,/^[a-f0-9]{16}$/)
+ assert.equal(h.calls.at(-1).headers['Content-Type'],'application/json')
  assert.deepEqual(sent,{ref:'master',inputs:{job:'fabric/jobs/simulate.py',size:String(SIZES.simulate.wide),shards:'18',minutes:'30',params:'{"monthly":1}',request}})
  await assert.rejects(start({job:'simulate',params:{}},{env,...hub({run:{status:'in_progress'}})}),/busy/)
  await assert.rejects(start({job:'simulate',params:{}},{env:{},...hub()}),/no_fabric/)
