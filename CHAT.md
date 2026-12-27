@@ -1,15 +1,53 @@
-# Relay chat
-Node 22+, node relay-chat.js → http://127.0.0.1:8787/chat.html
-Single-user host only. Local CPU requests trust loopback. Never expose port 8787.
-For managed startup install llama-server (d1 tested on b13731) and fermion-research,
-set any subset of RELAY_D1_FILE, RELAY_GSQ_FILE, RELAY_NEUTRINO_FILE to verified
-absolute weight paths on persistent storage and run node cpu-pool.js instead.
-Ports 8081/8083/8082 respectively. Avoid loading all models without sufficient RAM.
-No downloads by Relay. Use licensed weights. CPU auto uses d1 when both generators
-and d1 are configured, otherwise GSQ first. No retry on error.
-Production requires RELAY_INFERENCE_TOKEN (32+ characters) and for each X in
-D1, GSQ, NEUTRINO set RELAY_X_URL (HTTPS origin without slash),
-RELAY_X_TOKEN (32+ chars), optional RELAY_X_MODEL and RELAY_X_FREE_ONLY=true
-only after verifying hard zero billing at host. Use authenticated private gateways.
-External providers require independent setup per INFERENCE.md.
-Session history is tab-local. Stop cancels reception only. No shell or workflow dispatch.
+# RELAY チャット
+
+`/chat.html` で話す。無料のレーンを順に使い、混雑・制限・遅延・切断のときは、同じ返事の続きを次のレーンが書く。
+
+## レーンの順番
+
+1. Groq（gpt-oss-120b → qwen3.8-27b → gpt-oss-20b。枠はモデルごと。短いあいさつは 20b から）
+2. Cloudflare Workers AI（gemma-4-26b）
+3. OpenRouter（openrouter/free）
+4. 自分のCPU（GSQ → Neutrino-2）
+
+設定したレーンだけが並ぶ。「自分のCPUだけ」を選ぶと、会話は外部に出ない。
+
+## 切り替えのきまり
+
+- 残り枠を応答ヘッダーで見て、断られる前に次へ移る。429 は `retry-after` のあいだ休ませる。
+- 最初の応答か途中の応答が止まったら、時間で見切って次へ移る。
+- 途中で切れたら、書けたところまでを次のモデルに渡し、重なりを削ってつなぐ。最初から書き直してきたら置き換える。
+- 全レーンが休憩中でも、25秒以内に戻るなら1回だけ待つ。
+- 休憩の記録はサーバーの1インスタンス内だけ。消えても、断られる要求が1回増えるだけ。
+
+## お金の歯止め
+
+- Groq: 1日の上限ヘッダーが100を超えるか、ないとき、課金ありとみなして全Groqレーンを24時間止める（最初の1要求は送られる）。支払い方法を登録しないこと。
+- Cloudflare: Workers Free のアカウントだけで使う。枠を超えた要求はエラーになる。Workers Paid では超過分が課金されるので、`CLOUDFLARE_FREE_ONLY` を設定しない。
+- OpenRouter: 上限0・使用0のキーであることを確かめてから送り、価格上限0を付ける。
+- `RELAY_INFERENCE_ENABLED` を消して再デプロイすると、外部レーンは全部止まる。
+
+`/api/inference` の台帳方式とは別の仕組みで、このチャットの利用は台帳に載らない。同じキーを使うと枠を分け合う。
+
+## 安全
+
+- トークンを入れるのは最初の1回だけ。以後は HttpOnly・Secure・SameSite=Strict の署名付きCookie（30日）。`RELAY_INFERENCE_TOKEN` を変えると全端末がログアウトする。
+- 書き込み要求は同一オリジンだけ。プレビュー環境では動かない。
+- 秘密鍵やAPIキーらしい文字列を含む会話は外部に送らない（形で見分けるので、すべては見つけられない）。
+- 返事は文字としてだけ描画する。上流のエラー本文と会話はサーバーに記録しない。
+- 会話はブラウザの localStorage に平文で残る。共用の端末では「会話をすべて消す」を使う。
+
+## 設定（Vercel の Production 環境変数）
+
+| 変数 | 内容 |
+|---|---|
+| `RELAY_INFERENCE_TOKEN` | ログイン用。無作為の32文字以上 |
+| `RELAY_INFERENCE_ENABLED` | `true` |
+| `GROQ_API_KEY`, `GROQ_FREE_ONLY` | キーと `true` |
+| `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_AI_TOKEN`, `CLOUDFLARE_FREE_ONLY` | Workers AI のテンプレートで作ったトークン（Read と Edit）と `true` |
+| `OPENROUTER_API_KEY` | 上限0のキー。`RELAY_OPENROUTER_ALLOW_LOGGING=true` で、入力を保存しうる提供元も許す |
+| `RELAY_GSQ_URL` / `_TOKEN` / `_FREE_ONLY`、`RELAY_NEUTRINO_…` | 自分のCPU。HTTPS のオリジン、32文字以上のトークン、`true` |
+
+## 手元で動かす
+
+Node 22 以上で `node relay-chat.js` → <http://127.0.0.1:8787/chat.html>。1人用で、8787番を外に公開しない。
+モデルも一緒に起動するなら、`RELAY_D1_FILE`・`RELAY_GSQ_FILE`・`RELAY_NEUTRINO_FILE` に重みの絶対パスを入れて `node cpu-pool.js`（llama-server と fermion-research が必要。Relay は重みをダウンロードしない）。

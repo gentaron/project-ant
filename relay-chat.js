@@ -3,7 +3,8 @@ const http=require('node:http'),fs=require('node:fs'),crypto=require('node:crypt
 const key=crypto.randomBytes(32).toString('hex')
 process.env.RELAY_INFERENCE_TOKEN=key
 const handlers={'/api/cpu':require('./api/cpu'),'/api/inference':require('./api/inference'),
- '/api/health':require('./api/health'),'/api/activity':require('./api/activity')}
+ '/api/health':require('./api/health'),'/api/activity':require('./api/activity'),
+ '/api/chat':require('./api/chat'),'/api/session':require('./api/session')}
 const pages={'/':'index.html','/inference.html':'inference.html','/chat.html':'chat.html'}
 http.createServer(async(req,res)=>{
  try{
@@ -16,9 +17,9 @@ http.createServer(async(req,res)=>{
   res.json=data=>{res.setHeader('Content-Type','application/json');res.end(JSON.stringify(data))}
   let raw=''
   req.setEncoding('utf8')
-  for await(const chunk of req){raw+=chunk;if(raw.length>12000)return res.writeHead(413).end()}
+  for await(const chunk of req){raw+=chunk;if(raw.length>400000)return res.writeHead(413).end()}
   if(raw)req.body=JSON.parse(raw)
-  if(req.url==='/api/cpu'&&req.headers.authorization==='Bearer local')req.headers.authorization='Bearer '+key
+  if(['/api/cpu','/api/chat','/api/session'].includes(req.url)&&req.headers.authorization==='Bearer local')req.headers.authorization='Bearer '+key
   await handlers[req.url](req,res)
  }catch{res.writeHead(400).end()}
 }).listen(8787,'127.0.0.1')

@@ -63,3 +63,4 @@ module.exports=async(req,res)=>{
   return res.status(503).json({error:'CPU応答なし・形式不一致・時間切れ。外部転送は停止しました'})
  }
 }
+module.exports.workers=workers
