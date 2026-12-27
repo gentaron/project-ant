@@ -1,4 +1,6 @@
 name: RELAY fabric
+# The chat finds its run by this number (lib/compute.js).
+run-name: ${{ inputs.request && format('RELAY {0}', inputs.request) || 'RELAY fabric' }}
 
 # One job file, up to 18 machines, one checked result.
 # Run it here from the Actions page, or call it from another public repository
@@ -8,11 +10,17 @@ on:
     inputs:
       job:
         description: Job file in this repository
-        default: fabric/jobs/polygon.py
+        default: fabric/jobs/simulate.py
       size:
         description: Problem size passed to the job
         type: number
-        default: 18
+        default: 1000
+      params:
+        description: Input for the job as JSON (public, numbers only)
+        default: '{}'
+      request:
+        description: Set by the chat to find this run
+        default: ''
       shards:
         description: Machines (1-18)
         type: number
@@ -29,6 +37,8 @@ on:
     inputs:
       job: { type: string, required: true }
       size: { type: number, required: true }
+      params: { type: string, default: '{}' }
+      request: { type: string, default: '' }
       shards: { type: number, default: 18 }
       minutes: { type: number, default: 60 }
       runner: { type: string, default: ubuntu-24.04 }
@@ -46,6 +56,7 @@ env:
   JOB: ${{ inputs.job || 'fabric/jobs/polygon.py' }}
   SIZE: ${{ inputs.size || 20 }}
   SHARDS: ${{ inputs.shards || 18 }}
+  PARAMS: ${{ inputs.params || '{}' }}
   # No network, no token, no sudo, no inherited environment, own process space.
   ISOLATE: >-
     sudo unshare --net --ipc --pid --fork --mount-proc
@@ -65,6 +76,7 @@ jobs:
         with:
           persist-credentials: false
       - run: node --test test/*.test.js
+      - run: python3 test/jobs.test.py
 
   plan:
     needs: test
@@ -98,11 +110,12 @@ jobs:
           sudo chown -R root:root /opt/fabric
           sudo chmod -R u=rwX,go=rX /opt/fabric
           sudo install -d -o 65534 -g 65534 /tmp/fabric
+          [[ ${#PARAMS} -le 8000 && "$PARAMS" =~ ^\{[][{}a-z0-9\":,.\ -]*\}$ ]]
           test -f "/opt/fabric/job/$JOB"
       - name: Plan
         id: plan
         run: |
-          $ISOLATE plan "/opt/fabric/job/$JOB" --size "$SIZE" --shards "$SHARDS" > plan.json
+          $ISOLATE plan "/opt/fabric/job/$JOB" --size "$SIZE" --shards "$SHARDS" --params "$PARAMS" > plan.json
           cat plan.json
           matrix="$(jq -ce '.matrix | select(length >= 1 and length <= 18 and all(type == "number"))' plan.json)"
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
@@ -141,7 +154,7 @@ jobs:
       - name: Compute
         env:
           SHARD: ${{ matrix.shard }}
-        run: $ISOLATE run "/opt/fabric/job/$JOB" --size "$SIZE" --shards "$SHARDS" --shard "$SHARD" --out /tmp/fabric/out
+        run: $ISOLATE run "/opt/fabric/job/$JOB" --size "$SIZE" --shards "$SHARDS" --shard "$SHARD" --params "$PARAMS" --out /tmp/fabric/out
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: shard-${{ matrix.shard }}
@@ -179,7 +192,7 @@ jobs:
         run: |
           sudo cp -r shards /tmp/fabric/out
           sudo chown -R 65534:65534 /tmp/fabric/out
-          $ISOLATE merge "/opt/fabric/job/$JOB" --size "$SIZE" --shards "$SHARDS" --out /tmp/fabric/out
+          $ISOLATE merge "/opt/fabric/job/$JOB" --size "$SIZE" --shards "$SHARDS" --params "$PARAMS" --out /tmp/fabric/out
       - name: Summary
         run: |
           { echo '```json'; head -c 20000 /tmp/fabric/out/report.json; echo; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

@@ -43,6 +43,9 @@ dialog::backdrop{background:#000a}dialog h2{margin:0 0 8px;font-size:19px}dialog
 dialog input{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:12px}
 dialog div{display:flex;justify-content:flex-end;gap:8px}
 #lanes{list-style:none;padding:0;margin:0 0 16px;font-size:14px}#lanes li{display:flex;justify-content:space-between;gap:16px;padding:7px 0;border-bottom:1px solid var(--line)}
+.card{border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:var(--side)}.card ul{max-height:40dvh;overflow:auto}
+.card div{display:flex;flex-wrap:wrap;gap:8px}.card small{color:var(--soft);display:block;margin-top:10px;line-height:1.6}
+.card .go{background:var(--mint);color:#062019;border:0;font-weight:700}
 #menu{display:none}
 @media(max-width:760px){aside{display:none;position:fixed;inset:0;width:auto;z-index:2}aside.open{display:flex}#menu,#close{display:block}#intro{padding-top:10vh}h1{font-size:24px}}
 @media(min-width:761px){#close{display:none}}
@@ -50,13 +53,13 @@ dialog div{display:flex;justify-content:flex-end;gap:8px}
 <aside><button id="close">閉じる</button><button id="fresh">新しい会話</button><nav id="threads" aria-label="会話の一覧"></nav>
 <a href="/">計算資源の画面</a><button id="wipe">会話をすべて消す</button><button id="out">ログアウト</button></aside>
 <main><header><button id="menu">一覧</button><b>RELAY</b><button id="status">レーンの状態</button></header>
-<div id="scroll"><div id="intro"><h1>何をしましょうか？</h1><div><button data-q="/health">接続状況を見る</button><button data-q="/activity">最近の実行を見る</button></div></div><div id="log"></div></div>
+<div id="scroll"><div id="intro"><h1>何をしましょうか？</h1><div><button data-try="毎月3万円を20年積み立てたら、いくらになりそう？">積立の先行きを試算</button><button data-try="予算10万円で一番効果が高い組合せを選んで。広告A 4万円 効果50、広告B 3万円 効果35、記事制作 5万円 効果60、動画 6万円 効果75、SNS運用 2万円 効果20">予算内で最良の組合せ</button><button data-try="次の作業を3人に分けて、早く終わるようにして。執筆120分、画像60分、校正45分、投稿30分、動画編集150分、返信40分">作業を公平に分ける</button><button data-q="/health">接続状況を見る</button><button data-q="/activity">最近の実行を見る</button></div></div><div id="log"></div></div>
 <footer><form id="form"><textarea id="box" rows="1" aria-label="メッセージ" placeholder="メッセージを入力"></textarea><div>
 <select id="route" aria-label="送り先"><option value="auto">自動で切り替え（無料枠）</option><option value="cpu">自分のCPUだけ（外に出さない）</option></select><button id="send">送信</button></div></form></footer></main>
 <dialog id="login"><form method="dialog"><h2>ログイン</h2><p>最初の1回だけ、RELAYのアクセストークンを入れてください。この端末で30日間有効です。</p>
 <input id="user" autocomplete="username" value="relay" hidden><input id="token" type="password" autocomplete="current-password" aria-label="アクセストークン"><p id="wrong" class="warn" role="alert" hidden></p>
 <div><button type="button" id="later">あとで</button><button id="enter">ログイン</button></div></form></dialog>
-<dialog id="board"><form method="dialog"><h2>レーンの状態</h2><p>上から順に使い、混んだら次へ移ります。どれも有料には切り替わりません。</p><ul id="lanes"></ul><div><button>閉じる</button></div></form></dialog>
+<dialog id="board"><form method="dialog"><h2>レーンの状態</h2><p>会話は上から順に使い、混んだら次へ移ります。どれも有料には切り替わりません。</p><ul id="lanes"></ul><div><button>閉じる</button></div></form></dialog>
 <script>
 const $=s=>document.querySelector(s), box=$('#box'), log=$('#log'), pane=$('#scroll')
 const local=location.origin==='http://127.0.0.1:8787', KEY='relay.threads.v2'
@@ -114,13 +117,80 @@ function drawList(){
   return b
  }))
 }
+// Compute text. Numbers come from the checked report, never from a model.
+const num=(n,scale=1)=>(n/scale).toLocaleString('ja-JP',{maximumFractionDigits:3})
+const yen=n=>{
+ if(n<10000)return Math.round(n).toLocaleString('ja-JP')+'円'
+ const man=Math.round(n/1e4), oku=Math.floor(man/1e4)
+ return (oku?oku.toLocaleString('ja-JP')+'億':'')+(man%1e4||!oku?(man%1e4).toLocaleString('ja-JP')+'万':'')+'円'
+}
+const percent=x=>x>0&&x<.001?'0.1%未満':x<1&&x>.999?'99.9%超':(x*100).toFixed(1)+'%'
+function cardText({job,params:p,view:v}){
+ if(job==='simulate'){
+  const row=(k,label,text)=>'- '+label+'：'+text+(v.assumed.includes(k)?'（仮の値）':'')
+  return ['**積立・資産の試算**',...(p.start?[row('start','最初の額',yen(p.start))]:[]),row('monthly','毎月',yen(p.monthly)),row('years','期間',p.years+'年'),
+   row('mean','年利',p.mean+'%'),row('vol','値動きの大きさ','年'+p.vol+'%'),...(p.target?[row('target','目標',yen(p.target))]:[])].join('\n')
+ }
+ const select=p.mode==='select'
+ return [select?'**予算内で一番いい組合せを探す**':'**'+p.people+'人に分けて、一番多い人の負担を減らす**',
+  ...(select?['予算：'+num(p.budget,v.cost_scale)+v.cost_unit]:[]),
+  ...v.names.map((n,i)=>'- '+n+'：'+num(p.cost[i],v.cost_scale)+v.cost_unit+(select?' ／ 価値 '+num(p.value[i],v.value_scale)+v.value_unit:'')),
+  ...p.conflicts.map(([a,b])=>'- 一緒にしない：'+v.names[a]+' と '+v.names[b])].join('\n')
+}
+function resultText({job,params:p,view:v},r){
+ const a=r.answer, out=[]
+ if(job==='simulate'){
+  out.push('**ちょうど真ん中の結果は '+yen(a.middle)+'**（払い込む額は '+yen(a.paid)+'）','',
+   '- 悪いほうの5%：'+yen(a.low)+' 以下','- 半分はこの間：'+yen(a.quarter)+' 〜 '+yen(a.upper),'- 良いほうの5%：'+yen(a.high)+' 以上',
+   '- 払い込んだ額を下回る確率：'+percent(a.loss),...(a.hit===null?[]:['- 目標 '+yen(p.target)+' に届く確率：'+percent(a.hit)]),'',
+   '前提は年利'+p.mean+'%、値動き年'+p.vol+'%。手数料、税金、物価は入っていません。将来を約束する数字ではありません。')
+ }else if(!a.possible)out.push(a.possible===false?'**条件を全部守れる分け方はありません。**一緒にしない組を減らすか、人数を増やしてください。':'**探した範囲では、条件を守れる分け方が見つかりませんでした。**')
+ else if(p.mode==='select'){
+  const total=a.chosen.reduce((s,i)=>s+p.cost[i],0)
+  out.push('**価値の合計 '+num(a.best,v.value_scale)+v.value_unit+'**（費用 '+num(total,v.cost_scale)+v.cost_unit+' ／ 予算 '+num(p.budget,v.cost_scale)+v.cost_unit+'）','',
+   ...(a.chosen.length?a.chosen.map(i=>'- '+v.names[i]):['- 選べるものがありません']),'',
+   a.proven?'これより良い組合せがないことを確認しました。':'見つかった中で一番良い組合せです。まだ上があるかもしれません（多くても '+num(a.limit,v.value_scale)+v.value_unit+'）。')
+ }else out.push('**一番多い人で '+num(a.best,v.cost_scale)+v.cost_unit+'**','',
+   ...a.loads.map((l,w)=>'- '+(w+1)+'人目（'+num(l,v.cost_scale)+v.cost_unit+'）：'+(v.names.filter((_,i)=>a.owner[i]===w).join('、')||'なし')),'',
+   a.proven?'これより短くならないことを確認しました。':'見つかった中で一番短い分け方です。どれだけ工夫しても '+num(a.limit,v.cost_scale)+v.cost_unit+' より短くはなりません。')
+ out.push('',(r.shards>1?r.shards+'台・'+r.cpus+' CPUで計算。別のマシンで '+r.audited+' 件を計算し直して一致':'RELAYのサーバーで計算')
+  +(job==='simulate'?'。'+a.futures.toLocaleString('ja-JP')+'通りを試しました。':'。答えは元の数字から数え直して確認しました。'))
+ return out.join('\n')
+}
+// End compute text
+const spots=new WeakMap()
+function refresh(x){const s=spots.get(x);if(!s?.a.isConnected)return;const stick=near();paintItem(x,s.a);drawMeta(x,s.m);if(stick)bottom()}
+function paintItem(x,el){
+ el.classList.toggle('card',!!x.card&&!x.a)
+ if(!x.card||x.a)return paint(el,x.a)
+ paint(el,cardText(x.card))
+ if(x.run||x.live)return
+ const box=make('div'), wide=x.fabric&&!x.private
+ const add=(text,lane,cls)=>{const b=make('button',text,cls);b.onclick=()=>compute(x,lane);box.append(b)}
+ add('すぐ計算（数秒）','quick','go')
+ if(wide)add('18台で計算（数分）','wide')
+ el.append(box)
+ if(wide)el.append(make('small','18台のほうは公開の場所で動くので、数字だけが誰でも見られる記録に残ります。名前と会話は送りません。'))
+}
 function drawMeta(x,el){
  el.replaceChildren()
+ if(x.run){
+  el.append(make('span',x.step||'準備しています',x.step?'':'dots'))
+  if(x.url){const a=make('a','実行記録');a.href=x.url;a.target='_blank';a.rel='noopener noreferrer';el.append(a)}
+  const b=make('button',x.halt?'止めています':'止める');b.disabled=!!x.halt;b.onclick=()=>halt(x);el.append(b)
+  return
+ }
  if(x.live){el.append(make('span',x.note||(x.a?'':'考えています'),x.a?'':'dots'));return}
  if(x.note)el.append(make('span',x.note,'warn'))
  if(x.via)el.append(make('span',x.via))
  if(x.a){const b=make('button','コピー');b.onclick=async()=>{try{await navigator.clipboard.writeText(x.a);b.textContent='コピーしました'}catch{b.textContent='コピーできません'}};el.append(b)}
- if(x===threads[at].at(-1)&&!job&&!x.q.startsWith('/')){
+ if(x.card&&x.a&&!x.live){
+  if(x.url){const a=make('a','実行記録');a.href=x.url;a.target='_blank';a.rel='noopener noreferrer';el.append(a)}
+  if(x.fabric&&!x.private&&x.lane==='quick'&&(x.card.job==='simulate'||!x.proven)){
+   const b=make('button',x.card.job==='simulate'?'18台で100万通り試す（数字は公開）':'18台で探し切る（数字は公開）');b.onclick=()=>compute(x,'wide');el.append(b)}
+  if(x.ising){const b=make('button','量子向けの式をコピー');b.onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(x.ising));b.textContent='コピーしました'}catch{b.textContent='コピーできません'}};el.append(b)}
+ }
+ if(x===threads[at].at(-1)&&!job&&!x.card&&!x.q.startsWith('/')){
   if(x.more||x.note&&x.a){const b=make('button','続きを書く');b.onclick=()=>run(x);el.append(b)}
   const r=make('button',x.a?'書き直す':'もう一度');r.onclick=()=>{x.a='';run(x)};el.append(r)
  }
@@ -131,7 +201,7 @@ function draw(){
  log.replaceChildren()
  for(const x of t){
   const a=make('div',null,'ai'),m=make('div',null,'meta')
-  paint(a,x.a);drawMeta(x,m)
+  spots.set(x,{a,m});paintItem(x,a);drawMeta(x,m)
   log.append(make('div',x.q.startsWith('/')?x.title:x.q,'me'),a,m)
  }
  drawList();buttons();bottom()
@@ -146,7 +216,10 @@ async function api(path,{method='GET',body,signal}={}){
  if(body)headers['Content-Type']='application/json'
  return fetch('/api/'+path,{method,headers,body:body&&JSON.stringify(body),signal})
 }
-const WHY={forbidden:'ログインしてください',no_lane:'使えるレーンがまだ設定されていません',no_cpu:'自分のCPUサーバーがまだつながっていません',
+const WHY={no_fabric:'分散計算の鍵がまだ設定されていません',busy:'ほかの計算が動いています。終わってから押してください',github_refused:'GitHubに断られました。鍵の期限と権限を確かめてください',github_unreachable:'GitHubにつながりませんでした',
+ too_many_items:'一度に扱えるのは60件までです',unsuitable_numbers:'扱えない数字が入っています。マイナスや極端に大きい数を直してください',unclear_conflict:'「一緒にしない組」の名前を読み取れませんでした。項目と同じ名前で書いてください',
+ check:'検算に通らなかったので、答えは出しません',run:'計算が途中で失敗しました',expired:'結果の保存期限が切れています',lost:'計算が始まりませんでした',
+ forbidden:'ログインしてください',no_lane:'使えるレーンがまだ設定されていません',no_cpu:'自分のCPUサーバーがまだつながっていません',
  secret_detected:'鍵やトークンらしい文字列が会話に入っているので、外部には送りませんでした',too_long:'長すぎてどのレーンにも入りません。分けて送ってください',
  all_resting:'いま全部のレーンが休憩中です',slow_down:'送信が速すぎます',invalid_input:'送れない内容です',not_configured:'サーバー側にアクセストークンが未設定です'}
 const explain=e=>(WHY[e.error]||'うまく届きませんでした')+(e.retry?'。あと'+(e.retry<90?e.retry+'秒':e.retry<5400?Math.round(e.retry/60)+'分':Math.round(e.retry/3600)+'時間')+'ほどで戻ります':'')
@@ -224,6 +297,112 @@ async function run(x){
  const stick=near();paint(view,x.a);drawMeta(x,meta);if(stick)bottom()
  drawList();buttons();save()
 }
+// A sentence that may be a calculation is first read into numbers; anything else is ordinary chat.
+const SUMS=/計算|試算|シミュ|最適|組合せ|組み合わせ|割り振|割振|振り分け|分担|分けて|予算|積立|積み立て|運用|利回り|投資|貯金|年利|optimi[sz]|simulat|budget|invest|saving/i
+function wanted(t,q){
+ const last=t.at(-1)
+ return SUMS.test(q)||!!last?.asked||!!last?.card&&q.length<=80&&/[\d０-９]|なら|だったら|にして/.test(q)
+}
+async function consider(x){
+ const t=threads[at], last=t.at(-2), stop=job=new AbortController()
+ x.live=true;x.note='計算できる依頼か見ています';draw()
+ let next
+ try{
+  const body={action:'plan',text:x.q.slice(0,8000),route:$('#route').value}
+  const before=last?.card?.spec||last?.asked&&'依頼: '+last.q+'\n質問: '+last.a
+  if(before&&before.length<=8000)body.previous=before
+  const res=await api('compute',{method:'POST',body,signal:stop.signal}), d=await res.json().catch(()=>({}))
+  if(res.status===403)signIn()
+  if(!res.ok)x.note=['forbidden','too_many_items','unsuitable_numbers','unclear_conflict'].includes(d.error)?explain(d):(next=true,'')
+  else if(!d.card)next=true
+  else if(d.card.ask){x.a=d.card.ask;x.asked=true;x.note=''}
+  else{x.card=d.card;x.fabric=d.fabric;x.private=body.route==='cpu';x.note=''}
+ }catch{if(stop.signal.aborted)x.note='停止しました';else next=true}
+ delete x.live;job=null
+ if(next)return run(x)
+ draw();save()
+}
+async function compute(x,lane){
+ if(x.run||x.live||job&&lane==='quick')return
+ const {job:kind,params}=x.card
+ x.note='';x.step=''
+ if(lane==='wide'){
+  x.live=true;refresh(x)
+  try{
+   const res=await api('compute',{method:'POST',body:{action:'start',job:kind,params}}), d=await res.json()
+   if(res.status===403)signIn()
+   if(res.ok){x.run={request:d.request,since:Date.now()};delete x.url}else x.note=explain(d)
+  }catch{x.note='送れませんでした。動き出していないか、計算資源の画面で確かめてください'}
+  delete x.live;refresh(x);save()
+  return x.run&&watch(x)
+ }
+ const stop=job=new AbortController();x.live=true;x.note='計算しています';refresh(x);buttons()
+ let report
+ try{
+  const res=await api('quick',{method:'POST',body:{job:kind,params},signal:stop.signal}), d=await res.json()
+  if(res.status===403)signIn()
+  if(res.ok)report=d.report
+  else x.note=d.why==='check'?WHY.check:explain(d)
+ }catch{x.note=stop.signal.aborted?'停止しました':'すぐ計算が使えませんでした'}
+ delete x.live;job=null
+ if(report)settleSum(x,report,lane)
+ else{if(x.note==='計算しています')x.note='';draw();save()}
+}
+async function watch(x){
+ let quiet=0
+ while(x.run){
+  await new Promise(r=>setTimeout(r,document.hidden?20000:7000))
+  if(!x.run||!threads.some(t=>t.includes(x)))return
+  let d
+  try{
+   const res=await api('compute?request='+x.run.request);d=await res.json()
+   if(res.status===403){signIn();continue}
+   if(!res.ok)throw Error()
+   quiet=0
+  }catch{if(++quiet>2){x.step='状況を確かめられません。つながり次第、続きを表示します';refresh(x)}continue}
+  if(d.url)x.url=d.url
+  if(d.state==='done'&&JSON.stringify(d.report.params)===JSON.stringify(x.card.params)){delete x.run;settleSum(x,d.report,'wide');return}
+  if(d.state==='starting'&&Date.now()-x.run.since>300000)d={state:'failed',why:'lost'}
+  if(d.state==='running'||d.state==='starting'){
+   x.step=d.step==='computing'?'計算中：'+d.done+'／'+d.total+' 台が完了':d.step==='checking'?'別のマシンで検算しています':'マシンを準備しています'
+   refresh(x);continue
+  }
+  delete x.run;delete x.halt
+  x.note=d.state==='stopped'?'止めました':WHY[d.why]||WHY.run
+  refresh(x);save()
+ }
+}
+async function halt(x){
+ x.halt=true;refresh(x)
+ try{const res=await api('compute',{method:'POST',body:{action:'stop',request:x.run.request}});if(!res.ok)throw Error()}
+ catch{delete x.halt;x.step='まだ止められません。少し待ってからもう一度押してください';refresh(x)}
+}
+function settleSum(x,report,lane){
+ delete x.halt
+ x.a=resultText(x.card,report);x.lane=lane;x.proven=report.answer.proven;x.ising=report.answer.ising||undefined;x.note='';x.step=''
+ if(lane==='quick')delete x.url
+ save()
+ const t=threads.find(t=>t.includes(x))
+ if(job){refresh(x);return}
+ if(t!==threads[at])return
+ draw();comment(x,t)
+}
+// The model may explain the checked numbers below them; it cannot change them.
+async function comment(x,t){
+ const base=x.a, stop=job=new AbortController();let said=''
+ const messages=[...transcript(t,x),{role:'user',content:'上の計算結果の意味を、3文以内で分かりやすく解説して。数字は上に書かれたものだけを使い、計算し直さない。'}]
+ x.live=true;x.note='解説を書いています';refresh(x);buttons()
+ try{
+  const res=await api('chat',{method:'POST',body:{messages,route:$('#route').value},signal:stop.signal})
+  if(res.ok)for await(const e of feed(res)){
+   if(e.type==='reset')said=''
+   if(e.type==='lane')x.via='解説 '+e.label
+   if(e.type==='text'){said+=e.text;x.a=base+'\n\n### AIの解説\n'+said;refresh(x)}
+  }
+ }catch{}
+ delete x.live;x.note='';if(!said)x.via=''
+ job=null;draw();save()
+}
 async function monitor(q){
  const t=threads[at], x={q,title:q==='/health'?'接続状況':'最近の実行',a:'',live:true}
  t.push(x);job=new AbortController();draw()
@@ -243,7 +422,7 @@ function submit(){
  if(q==='/health'||q==='/activity')return monitor(q)
  const t=threads[at],x={q,a:''}
  t.push(x);if(at){threads.splice(at,1);threads.unshift(t);at=0}
- save();run(x)
+ save();if(wanted(t.slice(0,-1),q))consider(x);else run(x)
 }
 const grow=()=>{box.style.height='auto';box.style.height=box.scrollHeight+'px'}
 let asked=false
@@ -268,9 +447,10 @@ $('#status').onclick=async()=>{
  try{
   const res=await api('chat')
   if(res.status===403){$('#board').close();return signIn()}
-  const {lanes}=await res.json()
+  const {lanes}=await res.json(), {fabric}=await (await api('compute')).json()
   ul.replaceChildren(...lanes.map(l=>{const li=make('li',l.label);li.append(make('span',l.retry_in?'休憩中 '+l.retry_in+'秒':'使えます',l.retry_in?'warn':''));return li}))
   if(!lanes.length)ul.replaceChildren(make('li',WHY.no_lane))
+  const wide=make('li','計算 · 18台（72 CPU）');wide.append(make('span',fabric?'使えます':'鍵が未設定',fabric?'':'warn'));ul.append(wide)
  }catch{ul.replaceChildren(make('li','取得できませんでした'))}
 }
 $('#form').onsubmit=e=>{e.preventDefault();if(job)job.abort();else submit()}
@@ -282,6 +462,8 @@ $('#out').onclick=async()=>{try{await api('session',{method:'DELETE'})}catch{}$(
 $('#menu').onclick=()=>$('aside').classList.add('open')
 $('#close').onclick=()=>$('aside').classList.remove('open')
 for(const b of document.querySelectorAll('[data-q]'))b.onclick=()=>monitor(b.dataset.q)
+for(const b of document.querySelectorAll('[data-try]'))b.onclick=()=>{box.value=b.dataset.try;grow();box.focus()}
+for(const t of threads)for(const x of t)if(x.run)watch(x)
 draw()
 if(!touch)box.focus()
 </script></html>
