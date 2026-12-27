@@ -53,10 +53,10 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  JOB: ${{ inputs.job || 'fabric/jobs/polygon.py' }}
-  SIZE: ${{ inputs.size || 20 }}
+  JOB: ${{ inputs.job || 'fabric/jobs/simulate.py' }}
+  SIZE: ${{ inputs.size || 1000 }}
   SHARDS: ${{ inputs.shards || 18 }}
-  PARAMS: ${{ inputs.params || '{}' }}
+  PARAMS: ${{ inputs.params || '{"monthly":30000,"years":20,"target":20000000}' }}
   # No network, no token, no sudo, no inherited environment, own process space.
   ISOLATE: >-
     sudo unshare --net --ipc --pid --fork --mount-proc
