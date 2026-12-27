@@ -169,6 +169,7 @@ function paintItem(x,el){
  const add=(text,lane,cls)=>{const b=make('button',text,cls);b.onclick=()=>compute(x,lane);box.append(b)}
  add('すぐ計算（数秒）','quick','go')
  if(wide)add('18台で計算（数分）','wide')
+ if(x===threads[at].at(-1)){const b=make('button','計算せずに答えて');b.onclick=()=>{if(job)return;delete x.card;run(x)};box.append(b)}
  el.append(box)
  if(wide)el.append(make('small','18台のほうは公開の場所で動くので、数字だけが誰でも見られる記録に残ります。名前と会話は送りません。'))
 }
