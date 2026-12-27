@@ -5,7 +5,7 @@ async function read(url,headers={}){
  if(!r.ok) throw Error(String(r.status))
  return r.json()
 }
-const valid=x=>Number.isSafeInteger(x)&&x>0
+const valid=x=> (typeof x==='number' ? Number.isSafeInteger(x) : !isNaN(Number(x))) && Number(x)>0
 function identify(repo,run,j){
  if(!j.started_at||j.conclusion==='skipped'||!valid(j.id))return
  const base=(run.path||'').split('@')[0]
