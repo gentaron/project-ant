@@ -138,19 +138,20 @@ const INSIDE={floors:[
 ['考える','#ffc06e',[
  ['lib/chat-router.js','AIの乗り換え係','質問の重さで無料のAIを選び、混んだり切れたりしたら次のAIが続きを書く。'],
  ['lib/compute.js','計算の段取り係','文章を数字に直して検査し、18台に送り、検算ずみの結果を受け取る。'],
- ['lib/dots.js','ドッツの頭','次の一手を無料のAIに聞き、危ない一手は利用者の許可が出るまで止める。'],
+ ['lib/dots.js','ドッツの頭','次の一手を、無料のAIか自分専用AIに聞き、危ない一手は利用者の許可が出るまで止める。'],
  ['lib/session.js','本人確認','ログインの署名を確かめる。'],
  ['lib/free-inference.js','無料枠の台帳係','使いすぎる前に止める。'],
  ['lib/qasm.js','量子回路の変換','最適化の式を量子コンピューター用の回路に直す。まだ画面にはつながっていない。']]],
 ['計算する','#ff9ec4',[
  ['lib/dot-hand.js','ドッツの手','クラウドのパソコンの中で、本物のブラウザを押したり読んだりする。'],
+ ['lib/brain-hand.js','自分専用AIの本体','クラウドのパソコンの中でAIを動かし、次の一手を考える。質問は外へ出ない。'],
  ['fabric/engine.py','分担エンジン','計算を分け、集め、別のマシンで検算する。'],
  ['fabric/jobs/optimize.py','組合せと割り振り','予算内で一番いい組合せ、公平な分担を探す。'],
  ['fabric/jobs/simulate.py','積立の試算','たくさんの未来を試して、増え方の幅を出す。'],
  ['fabric/jobs/polygon.py','エンジンの検査用','答えの分かっている計算で、エンジンが正しいか試す。']]],
 ['外の力','#b9a6ff',[
  ['GitHub Actions','18台のマシン','72 CPU。公開リポジトリなら無料で使える。'],
- ['Vercel Sandbox','ドッツのパソコン','ドット1つに1台。無料枠を使い切ると止まり、請求は来ない。'],
+ ['Vercel Sandbox','ドッツのパソコン','ドット1つに1台、自分専用AIに1台。無料枠を使い切ると止まり、請求は来ない。'],
  ['Google','Google Gemini','一番賢い無料枠。鍵を入れると、考える質問に最初に答える。'],
  ['Groq','Groq','速い無料枠。qwenとgpt-oss。'],
  ['Cloudflare','Cloudflare','1日ぶんの無料枠。gemma。'],
@@ -160,7 +161,7 @@ const INSIDE={floors:[
  ['量子実機','量子コンピューター','IQM、Quandela、Quantum Inspire。状態を見ているだけ。']]]],
 links:[
  ['public/chat.html','api/chat.js','run','会話'],['public/chat.html','api/compute.js','run','計算の頼みごと'],['public/chat.html','api/quick.py','run','すぐ計算'],['public/chat.html','api/session.js','run','ログイン'],
- ['public/dots.html','api/dots.js','run','頼みごとと画面'],['api/dots.js','lib/dots.js','run','作業'],['api/dots.js','lib/session.js','run','本人確認'],['lib/dots.js','lib/chat-router.js','run','次の一手を聞く'],['lib/dots.js','Vercel Sandbox','run','パソコンを動かす'],['Vercel Sandbox','lib/dot-hand.js','run','ブラウザの操作'],
+ ['public/dots.html','api/dots.js','run','頼みごとと画面'],['api/dots.js','lib/dots.js','run','作業'],['api/dots.js','lib/session.js','run','本人確認'],['lib/dots.js','lib/chat-router.js','run','次の一手を聞く'],['lib/dots.js','Vercel Sandbox','run','パソコンを動かす'],['Vercel Sandbox','lib/brain-hand.js','run','AIを動かす'],['Vercel Sandbox','lib/dot-hand.js','run','ブラウザの操作'],
  ['public/index.html','api/health.js','run','接続の状態'],['public/index.html','api/activity.js','run','実行の履歴'],['public/inference.html','api/inference.js','run','お試しの質問'],
  ['api/chat.js','lib/chat-router.js','run','会話'],['api/chat.js','lib/session.js','run','本人確認'],['api/compute.js','lib/compute.js','run','頼みごと'],['api/compute.js','lib/session.js','run','本人確認'],['api/session.js','lib/session.js','run','ログインの発行'],
  ['api/inference.js','lib/free-inference.js','run','質問'],['lib/compute.js','lib/chat-router.js','run','文章の読み取りを頼む'],['lib/chat-router.js','api/cpu.js','run','自分のCPUの一覧'],
