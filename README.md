@@ -17,6 +17,7 @@
 - `api/quick.py`: 小さい計算をその場で行う。
 - `fabric/` と `.github/workflows/fabric.yml`: 分散計算。1つの計算を最大18台（公開リポジトリの標準ランナーで72 vCPU）に分け、検査してから1つの結果に戻す。
 - `public/index.html`: 接続監視、使用履歴、経路計画の画面。経路計画はCIの振り分け案を作るだけで、何も送信しない。
+- `public/map.html`: 公開リポジトリ全体と、このリポジトリの中身を立体で見る地図。つながりは手で確かめたもの。変えたら同じファイルの表を直す。非公開のものは載せない。
 - `api/health.js`、`api/activity.js`: 接続状態と実行履歴の読み取り。
 - `api/inference.js`: 無料枠だけの推論。既定で停止。[INFERENCE.md](INFERENCE.md) を参照。
 - `AGENTS.md`: AIに作業させるときの規約。

@@ -51,7 +51,7 @@ dialog div{display:flex;justify-content:flex-end;gap:8px}
 @media(min-width:761px){#close{display:none}}
 </style>
 <aside><button id="close">閉じる</button><button id="fresh">新しい会話</button><nav id="threads" aria-label="会話の一覧"></nav>
-<a href="/">計算資源の画面</a><button id="wipe">会話をすべて消す</button><button id="out">ログアウト</button></aside>
+<a href="/">計算資源の画面</a><a href="/map.html">全体の地図</a><button id="wipe">会話をすべて消す</button><button id="out">ログアウト</button></aside>
 <main><header><button id="menu">一覧</button><b>RELAY</b><button id="status">レーンの状態</button></header>
 <div id="scroll"><div id="intro"><h1>何をしましょうか？</h1><div><button data-try="毎月3万円を20年積み立てたら、いくらになりそう？">積立の先行きを試算</button><button data-try="予算10万円で一番効果が高い組合せを選んで。広告A 4万円 効果50、広告B 3万円 効果35、記事制作 5万円 効果60、動画 6万円 効果75、SNS運用 2万円 効果20">予算内で最良の組合せ</button><button data-try="次の作業を3人に分けて、早く終わるようにして。執筆120分、画像60分、校正45分、投稿30分、動画編集150分、返信40分">作業を公平に分ける</button><button data-q="/health">接続状況を見る</button><button data-q="/activity">最近の実行を見る</button></div></div><div id="log"></div></div>
 <footer><form id="form"><textarea id="box" rows="1" aria-label="メッセージ" placeholder="メッセージを入力"></textarea><div>
@@ -59,7 +59,7 @@ dialog div{display:flex;justify-content:flex-end;gap:8px}
 <dialog id="login"><form method="dialog"><h2>ログイン</h2><p>最初の1回だけ、RELAYのアクセストークンを入れてください。この端末で30日間有効です。</p>
 <input id="user" autocomplete="username" value="relay" hidden><input id="token" type="password" autocomplete="current-password" aria-label="アクセストークン"><p id="wrong" class="warn" role="alert" hidden></p>
 <div><button type="button" id="later">あとで</button><button id="enter">ログイン</button></div></form></dialog>
-<dialog id="board"><form method="dialog"><h2>レーンの状態</h2><p>会話は上から順に使い、混んだら次へ移ります。どれも有料には切り替わりません。</p><ul id="lanes"></ul><div><button>閉じる</button></div></form></dialog>
+<dialog id="board"><form method="dialog"><h2>レーンの状態</h2><p>しっかり考える質問は上から順に使い、混んだら次へ移ります。短いあいさつは軽いモデルが答えます。どれも有料には切り替わりません。Googleの無料枠に送った会話は、Googleの製品改善に使われることがあります。</p><ul id="lanes"></ul><div><button>閉じる</button></div></form></dialog>
 <script>
 const $=s=>document.querySelector(s), box=$('#box'), log=$('#log'), pane=$('#scroll')
 const local=location.origin==='http://127.0.0.1:8787', KEY='relay.threads.v2'
@@ -394,7 +394,7 @@ async function comment(x,t){
  const messages=[...transcript(t,x),{role:'user',content:'上の計算結果の意味を、3文以内で分かりやすく解説して。数字は上に書かれたものだけを使い、計算し直さない。'}]
  x.live=true;x.note='解説を書いています';refresh(x);buttons()
  try{
-  const res=await api('chat',{method:'POST',body:{messages,route:$('#route').value},signal:stop.signal})
+  const res=await api('chat',{method:'POST',body:{messages,route:$('#route').value==='auto'?'swift':'cpu'},signal:stop.signal})
   if(res.ok)for await(const e of feed(res)){
    if(e.type==='reset')said=''
    if(e.type==='lane')x.via='解説 '+e.label

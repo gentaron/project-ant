@@ -21,7 +21,7 @@ const handlers={'/api/cpu':require('./api/cpu'),'/api/inference':require('./api/
  '/api/health':require('./api/health'),'/api/activity':require('./api/activity'),
  '/api/chat':require('./api/chat'),'/api/session':require('./api/session'),
  '/api/compute':require('./api/compute'),'/api/quick':quick}
-const pages={'/':'index.html','/inference.html':'inference.html','/chat.html':'chat.html'}
+const pages={'/':'index.html','/inference.html':'inference.html','/chat.html':'chat.html','/map.html':'map.html'}
 http.createServer(async(req,res)=>{
  try{
   const address='127.0.0.1:8787'
