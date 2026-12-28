@@ -1,0 +1,376 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RELAY 全体の地図</title>
+<style>
+:root{color-scheme:dark;--bg:#0b111a;--side:#101824;--field:#151f2d;--line:#263547;--text:#e8eef7;--soft:#9fb2c4;--mint:#75eed2}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.7 system-ui,"Hiragino Sans","Noto Sans JP",sans-serif;height:100dvh;display:flex;overflow:hidden}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:1px solid var(--line);border-radius:10px;padding:5px 12px;font-size:14px;white-space:nowrap}
+button:hover{border-color:var(--mint)}:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+a{color:var(--mint)}
+aside{width:272px;flex:none;background:var(--side);display:flex;flex-direction:column;padding:16px 0 0}
+aside>*{margin:0 16px 12px}
+h1{font-size:18px;line-height:1.4}aside p a{font-size:14px;text-decoration:none;margin-right:14px}
+#find{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-width:0}
+#list{flex:1;overflow:auto;margin:0;padding:0 10px 16px}
+#list h2{font-size:13px;margin:14px 6px 4px;display:flex;align-items:center;gap:8px}
+#list h2::before,.key::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--tone);flex:none}
+#list button{display:block;width:100%;text-align:left;border-color:transparent;padding:3px 10px;color:var(--soft);overflow:hidden;text-overflow:ellipsis}
+#list button[aria-current]{background:var(--field);color:var(--text)}
+main{flex:1;min-width:0;position:relative}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}canvas.held{cursor:grabbing}canvas.over{cursor:pointer}
+#bar{position:absolute;top:14px;left:16px;right:16px;display:flex;flex-wrap:wrap;gap:8px;pointer-events:none}
+#bar>*{pointer-events:auto}
+.tabs{display:flex;border:1px solid var(--line);border-radius:12px;background:var(--side);padding:3px}
+.tabs button{border:0;border-radius:9px}.tabs button[aria-pressed=true]{background:var(--mint);color:#062019;font-weight:700}
+#bar>button{background:var(--side)}
+#legend{position:absolute;left:18px;bottom:14px;color:var(--soft);font-size:13px;line-height:1.9;pointer-events:none}
+#legend i{display:inline-block;width:26px;border-top:2px solid var(--mint);vertical-align:middle;margin-right:8px}#legend i.d{border-top:2px dashed #7f93a8}#legend i.p{border-top:2px dotted #c79a6b}
+#info{position:absolute;right:16px;top:14px;width:320px;max-height:calc(100% - 28px);overflow:auto;background:var(--side);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+#info h2{margin:0 36px 0 0;font-size:18px;line-height:1.4}#info h3{font-size:13px;color:var(--soft);margin:14px 0 4px}
+#info p{margin:6px 0}#info small{color:var(--soft)}#info ul{list-style:none;margin:0;padding:0}
+#info li button{width:100%;white-space:normal;text-align:left;border-color:transparent;padding:4px 8px;margin:0 -8px;line-height:1.5}#info li button:hover{background:var(--field)}
+#info li small{display:block}#shut{position:absolute;right:10px;top:10px;border-color:transparent}
+.key{display:inline-flex;align-items:center;gap:8px;color:var(--soft);font-size:13px}
+#menu,#fold{display:none}
+@media(max-width:820px){#menu,#fold{display:block}aside{display:none;position:fixed;inset:0;width:auto;z-index:2}aside.open{display:flex}
+#info{left:10px;right:10px;top:auto;bottom:10px;width:auto;max-height:44%}#legend{font-size:12px;left:12px}#bar{top:10px;left:10px;right:10px}#bar button{padding:5px 10px;font-size:13px}main.busy #legend{display:none}}
+</style>
+<aside><h1>全体の地図</h1><p><a href="/chat.html">チャット</a><a href="/">計算資源の画面</a></p><button id="fold">地図に戻る</button><input id="find" type="search" placeholder="名前や役割で探す" aria-label="名前や役割で探す"><nav id="list" aria-label="一覧"></nav></aside>
+<main><canvas id="view" aria-label="立体の地図。同じ内容は一覧からも選べます"></canvas>
+<div id="bar"><button id="menu">一覧</button><div class="tabs"><button id="all" aria-pressed="true">リポジトリ全体</button><button id="in" aria-pressed="false">Relayの中</button></div><button id="tilt">上から見る</button><button id="spin">回す</button><button id="home">最初の向き</button></div>
+<div id="legend"><div><i></i>コードでつながっている</div><div><i class="d"></i><span id="dash">予定・設定に書いてあるだけ</span></div><div id="old"><i class="p"></i>前の世代</div><div id="fresh"></div></div>
+<section id="info" aria-live="polite" hidden></section></main>
+<script>
+// Hand-checked on 2026-12-28 against the code of each public repository.
+// Private repositories are left out on purpose: this page and its source are public.
+// node: [id, label, what it does, site?]   link: [from, to, kind, what is handed over]
+// kind: run = the code itself connects them, plan = only written down or waiting for a key, past = earlier generation
+const ALL={floors:[
+['動かす・計算する','#75eed2',[
+ ['project-ant','RELAY','無料枠の計算資源とAIをまとめる司令室。チャットで頼むと、数字を読み取って計算し、検算した答えを返す。','https://relay-compute-gtn.vercel.app'],
+ ['agent-runner','agent-runner','コードを直すAIを、使い捨てのクラウド環境で動かすハブ。頼まれた作業を各リポジトリへのプルリクエストにして返す。'],
+ ['mina-site-notes','混雑の見張り','自動テストの混み具合を6時間ごとに調べ、同時に動かす数を控えめにする。'],
+ ['project-procedures','作業の決まり','AIに作業させるときの手順と、品質確認の基準。'],
+ ['windsurf-workspace-notes','作業の決まり（Windsurf）','Windsurfで開発するときの手順と確認事項。']]],
+['調べる・測る','#7db8ff',[
+ ['technical-source-index','InfoCollect 資料庫','AIのニュースと技術資料を毎日集め、出典つきの知識としてほかへ渡す。つながりの台帳もここにある。'],
+ ['QAIZ','QAIZ 市場観測','株式や為替、物理観測を横断して分析する研究ラボ。'],
+ ['seo','Undercurrent','世界の小さな流行と重要な出来事を集めて観測する。','https://seoaiweb.netlify.app'],
+ ['mathematical-physics-records','数理物理ラボ','数理物理の構造を列挙し、仮説の反例を計算で探す。重い計算はRELAYの分散計算を使う。'],
+ ['QALEA','QALEA 量子乱数','量子コンピューターの測定列を検査する研究。実機のデータはまだない。'],
+ ['openfg','0円チラシ','世界の「無料で使えるもの」を毎日集め、日本語で探せるようにする。','https://openfg-muryo.netlify.app']]],
+['書く・届ける','#ffc06e',[
+ ['genesisvault','Genesis Vault','日記ブログの本体。12体のAIが、調べる・書く・審査するを分担して毎日1本出す。','https://genesisvault.vercel.app'],
+ ['VAIZ','VAIZ 動画づくり','記事や企画から、画像・音声・動画を無料枠だけで作る。'],
+ ['presentation-editor','スライド編集','企画を読み込んで、編集できるスライドを作り、PowerPointで書き出す。'],
+ ['SAIZ','SAIZ スライド','文章からプレゼン資料を作る。'],
+ ['genesisone','SNSへの案内役','noteの記事をSNSへの投稿に仕立てて届ける。前の世代のサイトでもある。'],
+ ['mina-diary-publication','日誌サイト','日誌を自動で書いて載せるサイト。Genesis Vaultの前の世代。'],
+ ['publication-web-edition','出版サイトの閲覧版','記事を読む画面。Genesis Vaultの前の世代。'],
+ ['publication-editorial-studio','出版の編集室','記事を管理する編集画面。Genesis Vaultの前の世代。']]],
+['物語と絵','#ff9ec4',[
+ ['edu','EDU 本体','E16連星系を舞台にしたオリジナルSFの本体サイト。設定、物語、カードゲーム。'],
+ ['image','EDU 画像庫','登場人物の絵の置き場。ほかの作品サイトがここから絵を読む。'],
+ ['irisworlds','Iris','Iris（The Blue Phantom）の人物サイト。','https://irisworlds.netlify.app'],
+ ['eurekaspace','EDU 百科事典','E16連星系の人物・組織・用語の百科事典。','https://eurekaspace.netlify.app'],
+ ['laylaland','Layla','Layla Virel Novaの人物サイト。','https://laylaland.netlify.app'],
+ ['symphony-of-stars-game','Symphony of Stars','EDUを舞台にしたRPG。'],
+ ['pink-voltage-character-site','Pink Voltage','Pink Voltageの人物紹介と対戦記録。'],
+ ['nebura-world-reference','Nebura 設定資料','架空のE16星系の設定資料とカードゲーム。'],
+ ['nebura-world-catalogue','Nebura 総目録','Neburaの百科事典をアプリの形にまとめたもの。'],
+ ['nebura-web-novel','Nebura 小説','Neburaを題材にしたウェブ小説。'],
+ ['auralis-ninny-lillie-catalogue','Ninny と Lillie','NinnyとLillieの画像目録。'],
+ ['mina-illustration-catalogue','ミナの画集','ミナ・エウレカのイラスト目録。'],
+ ['mina-character-study','ミナの人物紹介','ミナ・エウレカの紹介サイトの試作。'],
+ ['mina-illustration-archive','ミナの画集（初期版）','イラスト資料の最初の版。'],
+ ['illustration-prompt-reference','絵の指示書','人物の絵をAIに描かせるための指示と世界設定。']]],
+['道具と試作','#b9a6ff',[
+ ['agent-simulation-records','粒子の群れ','100万個以上の点の動きを画面上で観測するシミュレーション。'],
+ ['local-document-index','文書ノート','Markdownの編集、リンクの可視化、全文検索。ブラウザーだけで動く。'],
+ ['aether-implementation-study','Aether','暗号処理などを含む研究用の試作。'],
+ ['browser-fps-study','FPSゲーム','ブラウザーで動く一人称視点ゲーム。'],
+ ['threejs-browser-game-study','3Dゲームの試作','Three.jsを使った一人称視点ゲーム。'],
+ ['fintech-ledger-defense','台帳防衛ゲーム','台帳を守るブラウザーゲーム。よそから複製したもの。'],
+ ['hennanotes','Henna Notes','画像を眺めていると、音ゲー風のノーツが流れてくる。'],
+ ['image-catalogue-manager','画像の整理','画像の一覧、タグ付け、似た画像の参照。'],
+ ['illustration-catalogue-study','イラスト一覧の試作','イラストを一覧表示するサイトの試作。'],
+ ['qr-code-generator','QRコード','QRコードを扱うアプリ。'],
+ ['web-calculator','電卓','ブラウザーの電卓。'],
+ ['task-list-pwa','タスク一覧','タスクを書いて並べるアプリ。'],
+ ['course-access-portal','教材ポータル','教材への入口、ログイン、購入の画面。'],
+ ['celestia-docs-fork','Celestia 文書','Celestiaの文書の複製。'],
+ ['github-learning-lab-html','HTMLの練習','GitHub Learning Labの演習。'],
+ ['github-learning-lab-slideshow','GitHubの練習','GitHub Learning Labの演習。']]]],
+links:[
+ ['project-ant','mathematical-physics-records','run','18台の分散計算エンジンを貸す'],
+ ['agent-runner','project-ant','run','毎晩の自動修理を貸す'],['agent-runner','QALEA','run','毎晩の自動修理を貸す'],
+ ['mina-site-notes','genesisvault','run','混雑に合わせてテストの並列数を決める'],['mina-site-notes','QALEA','run','混雑に合わせてテストの並列数を決める'],
+ ['edu','technical-source-index','run','公開Wikiのリンク索引'],['VAIZ','presentation-editor','run','確認ずみの企画書'],
+ ['genesisvault','VAIZ','run','記事から作った動画の企画（Linear経由）'],['seo','QAIZ','run','世界の出来事の観測'],
+ ['QAIZ','genesisvault','plan','市場の概況（接続先の設定が必要）'],['technical-source-index','genesisvault','plan','出典つきの知識（動作は未確認）'],
+ ['technical-source-index','VAIZ','plan','知識と記事'],['technical-source-index','mathematical-physics-records','plan','出典つきの知識'],['technical-source-index','edu','plan','調べものの補助'],
+ ['technical-source-index','seo','plan','調べものの補助'],['technical-source-index','QAIZ','plan','調べものの補助'],
+ ['mathematical-physics-records','VAIZ','plan','研究の成果'],['mathematical-physics-records','QAIZ','plan','研究の成果'],['QAIZ','VAIZ','plan','市場の概況'],['genesisvault','SAIZ','plan','記事'],
+ ['image','edu','run','登場人物の絵'],['image','irisworlds','run','登場人物の絵'],['image','laylaland','run','登場人物の絵'],['image','symphony-of-stars-game','run','登場人物の絵'],
+ ['image','eurekaspace','plan','登場人物の絵'],['image','mina-illustration-catalogue','plan','絵'],
+ ['genesisone','genesisvault','past','前の世代'],['mina-diary-publication','genesisvault','past','前の世代'],['publication-web-edition','genesisvault','past','前の世代'],
+ ['publication-editorial-studio','genesisvault','past','前の世代'],['project-procedures','genesisvault','past','前の世代']],
+// Public repositories agent-runner accepts work for. Drawn only while it is selected.
+hub:['agent-runner','project-ant VAIZ technical-source-index genesisvault mathematical-physics-records presentation-editor publication-web-edition publication-editorial-studio laylaland edu image mina-illustration-catalogue eurekaspace irisworlds mina-character-study symphony-of-stars-game mina-illustration-archive browser-fps-study local-document-index aether-implementation-study SAIZ agent-simulation-records seo hennanotes mina-site-notes project-procedures openfg illustration-prompt-reference qr-code-generator nebura-world-catalogue nebura-world-reference threejs-browser-game-study genesisone course-access-portal auralis-ninny-lillie-catalogue image-catalogue-manager mina-diary-publication web-calculator QAIZ'.split(' ')]}
+const INSIDE={floors:[
+['画面','#75eed2',[
+ ['public/chat.html','チャット','話しかける場所。計算の頼みごとは、数字の確認カードになる。','/chat.html'],
+ ['public/index.html','計算資源の画面','接続の状態、使った履歴、どこで動かすかの計画を見る。','/'],
+ ['public/map.html','全体の地図','いま見ている画面。'],
+ ['public/inference.html','無料推論の試し場','無料枠のAIを1回ずつ試す画面。','/inference.html']]],
+['受付','#7db8ff',[
+ ['api/chat.js','会話の受付','ログインを確かめ、返事を少しずつ画面に流す。'],
+ ['api/compute.js','計算の受付','頼みごとの読み取り、18台の開始、途中経過、停止。'],
+ ['api/quick.py','すぐ計算','小さな計算をその場で数秒で済ませる。'],
+ ['api/session.js','ログイン','トークンを確かめ、30日間のログインを発行する。'],
+ ['api/health.js','接続の見張り','外のサービスが応答しているか確かめる。'],
+ ['api/activity.js','履歴','どの計算資源がいつ動いたかを集める。'],
+ ['api/inference.js','無料推論の受付','台帳で残り枠を数えながら1回ずつ動かす。'],
+ ['api/cpu.js','自分のCPUの受付','自分のマシンのAIを呼ぶ。']]],
+['考える','#ffc06e',[
+ ['lib/chat-router.js','AIの乗り換え係','質問の重さで無料のAIを選び、混んだり切れたりしたら次のAIが続きを書く。'],
+ ['lib/compute.js','計算の段取り係','文章を数字に直して検査し、18台に送り、検算ずみの結果を受け取る。'],
+ ['lib/session.js','本人確認','ログインの署名を確かめる。'],
+ ['lib/free-inference.js','無料枠の台帳係','使いすぎる前に止める。'],
+ ['lib/qasm.js','量子回路の変換','最適化の式を量子コンピューター用の回路に直す。まだ画面にはつながっていない。']]],
+['計算する','#ff9ec4',[
+ ['fabric/engine.py','分担エンジン','計算を分け、集め、別のマシンで検算する。'],
+ ['fabric/jobs/optimize.py','組合せと割り振り','予算内で一番いい組合せ、公平な分担を探す。'],
+ ['fabric/jobs/simulate.py','積立の試算','たくさんの未来を試して、増え方の幅を出す。'],
+ ['fabric/jobs/polygon.py','エンジンの検査用','答えの分かっている計算で、エンジンが正しいか試す。']]],
+['外の力','#b9a6ff',[
+ ['GitHub Actions','18台のマシン','72 CPU。公開リポジトリなら無料で使える。'],
+ ['Google','Google Gemini','一番賢い無料枠。鍵を入れると、考える質問に最初に答える。'],
+ ['Groq','Groq','速い無料枠。qwenとgpt-oss。'],
+ ['Cloudflare','Cloudflare','1日ぶんの無料枠。gemma。'],
+ ['OpenRouter','OpenRouter','無料モデルの寄り合い所。'],
+ ['自分のCPU','自分のCPU','外に出さない会話用。つなぐと使える。'],
+ ['CircleCI・InstaBox','CircleCI・InstaBox','状態と履歴を見ているだけ。計算はまだ送らない。'],
+ ['量子実機','量子コンピューター','IQM、Quandela、Quantum Inspire。状態を見ているだけ。']]]],
+links:[
+ ['public/chat.html','api/chat.js','run','会話'],['public/chat.html','api/compute.js','run','計算の頼みごと'],['public/chat.html','api/quick.py','run','すぐ計算'],['public/chat.html','api/session.js','run','ログイン'],
+ ['public/index.html','api/health.js','run','接続の状態'],['public/index.html','api/activity.js','run','実行の履歴'],['public/inference.html','api/inference.js','run','お試しの質問'],
+ ['api/chat.js','lib/chat-router.js','run','会話'],['api/chat.js','lib/session.js','run','本人確認'],['api/compute.js','lib/compute.js','run','頼みごと'],['api/compute.js','lib/session.js','run','本人確認'],['api/session.js','lib/session.js','run','ログインの発行'],
+ ['api/inference.js','lib/free-inference.js','run','質問'],['lib/compute.js','lib/chat-router.js','run','文章の読み取りを頼む'],['lib/chat-router.js','api/cpu.js','run','自分のCPUの一覧'],
+ ['api/quick.py','fabric/jobs/optimize.py','run','小さな計算'],['api/quick.py','fabric/jobs/simulate.py','run','小さな計算'],
+ ['lib/compute.js','GitHub Actions','run','18台の開始'],['GitHub Actions','fabric/engine.py','run','分担して動かす'],
+ ['fabric/engine.py','fabric/jobs/optimize.py','run','計算ファイル'],['fabric/engine.py','fabric/jobs/simulate.py','run','計算ファイル'],['fabric/engine.py','fabric/jobs/polygon.py','run','検査'],
+ ['lib/chat-router.js','Groq','run','質問'],['lib/chat-router.js','Cloudflare','run','質問'],['lib/chat-router.js','OpenRouter','run','質問'],['lib/chat-router.js','Google','plan','質問（鍵が必要）'],['api/cpu.js','自分のCPU','plan','質問（接続が必要）'],
+ ['lib/free-inference.js','Groq','run','質問'],['lib/free-inference.js','OpenRouter','run','質問'],
+ ['api/health.js','CircleCI・InstaBox','run','応答の確認'],['api/health.js','量子実機','run','応答の確認'],['api/activity.js','GitHub Actions','run','履歴の読み取り'],['api/activity.js','CircleCI・InstaBox','run','履歴の読み取り'],
+ ['fabric/jobs/optimize.py','lib/qasm.js','plan','最適化の式']]}
+// End map data
+const $=s=>document.querySelector(s), cv=$('#view'), g=cv.getContext('2d'), info=$('#info'), stage=$('main')
+const make=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches
+const GAP=205, WIDE=330, START={yaw:-.5,pitch:.4,zoom:1}
+let world, inside=false, picked=null, over=null, cam={...START}, goal=null, spinning=false, W=0, H=0, scale=1, dirty=true, moved=new Map()
+
+// Busy nodes go to the middle of their floor, the rest around them.
+function place(list,y){
+ const n=list.length, inner=n<=5?1:n<=8?2:n<=11?3:5
+ list.sort((a,b)=>b.degree-a.degree).forEach((p,i)=>{
+  const mid=i<inner, k=mid?i:i-inner, m=mid?inner:n-inner
+  const r=mid?(inner===1?0:inner<=2?95:125):(n>12?300:255), a=k/m*Math.PI*2+(mid?.6:.25)+y*.0021
+  p.x=Math.cos(a)*r;p.z=Math.sin(a)*r;p.y=y
+ })
+}
+function build(){
+ const src=inside?INSIDE:ALL, nodes=[], by=new Map()
+ const floors=src.floors.map(([name,tone,rows],f)=>({name,tone,y:((src.floors.length-1)/2-f)*GAP,
+  nodes:rows.map(([id,label,text,site])=>{const p={id,label,text,site,tone,floor:name,degree:0};nodes.push(p);by.set(id,p);return p})}))
+ const links=src.links.filter(l=>by.has(l[0])&&by.has(l[1])).map(([a,b,kind,what],i)=>({a:by.get(a),b:by.get(b),kind,what,t:i*.37%1}))
+ for(const l of links){l.a.degree++;l.b.degree++}
+ const hub=src.hub?{from:by.get(src.hub[0]),to:src.hub[1].map(x=>by.get(x)).filter(Boolean)}:null
+ for(const f of floors)place(f.nodes,f.y)
+ world={floors,nodes,by,links,hub}
+}
+const near=()=>{
+ if(!picked)return null
+ const s=new Set([picked])
+ for(const l of world.links){if(l.a===picked)s.add(l.b);if(l.b===picked)s.add(l.a)}
+ if(world.hub?.from===picked)for(const p of world.hub.to)s.add(p)
+ return s
+}
+function project(x,y,z){
+ const cy=Math.cos(cam.yaw),sy=Math.sin(cam.yaw),cp=Math.cos(cam.pitch),sp=Math.sin(cam.pitch)
+ const X=x*cy-z*sy, Z=x*sy+z*cy, Y=y*cp-Z*sp, D=y*sp+Z*cp, k=1900/(1900-D)*scale*cam.zoom
+ return {x:W/2+shift()+X*k,y:H/2+12-Y*k,k,d:D}
+}
+// Keep the picture clear of the open panel.
+const shift=()=>!info.hidden&&W>900?-150:0
+function resize(){
+ const r=stage.getBoundingClientRect(), dpr=Math.min(2,devicePixelRatio||1)
+ W=r.width;H=r.height;cv.width=W*dpr;cv.height=H*dpr;g.setTransform(dpr,0,0,dpr,0,0)
+ scale=Math.min(W/860,(H-90)/1120);dirty=true
+}
+function curve(l){
+ const p=l.a,q=l.b, same=p.y===q.y, lift=same?46:0, out=same?1:1.28
+ return {a:project(p.x,p.y,p.z),m:project((p.x+q.x)/2*out,(p.y+q.y)/2+lift,(p.z+q.z)/2*out),b:project(q.x,q.y,q.z)}
+}
+const at=(c,t)=>{const u=1-t;return {x:u*u*c.a.x+2*u*t*c.m.x+t*t*c.b.x,y:u*u*c.a.y+2*u*t*c.m.y+t*t*c.b.y}}
+const size=p=>(7+Math.min(9,p.degree*1.25))
+function line(l,alpha,time){
+ const c=curve(l), hot=picked&&(l.a===picked||l.b===picked)
+ g.globalAlpha=alpha;g.strokeStyle=l.kind==='run'?l.a.tone:l.kind==='past'?'#c79a6b':'#7f93a8';g.lineWidth=hot?2.2:1.3
+ g.setLineDash(l.kind==='run'?[]:l.kind==='past'?[2,5]:[7,6])
+ g.beginPath();g.moveTo(c.a.x,c.a.y);g.quadraticCurveTo(c.m.x,c.m.y,c.b.x,c.b.y);g.stroke();g.setLineDash([])
+ if(l.kind==='run'){
+  const s=at(c,calm?.6:(l.t+time*.00016)%1);g.fillStyle='#fff';g.beginPath();g.arc(s.x,s.y,hot?3.2:2,0,7);g.fill()
+ }
+}
+function frame(time){
+ requestAnimationFrame(frame)
+ if(goal){
+  let far=0
+  for(const k of ['yaw','pitch','zoom']){const d=goal[k]-cam[k];cam[k]+=calm?d:d*.14;far+=Math.abs(goal[k]-cam[k])}
+  if(far<.004)goal=null
+  dirty=true
+ }
+ if(spinning&&!drag){cam.yaw+=.0022;dirty=true}
+ if(document.hidden||!dirty&&calm)return
+ dirty=false
+ draw(time)
+}
+function draw(time){
+ g.globalAlpha=1;g.clearRect(0,0,W,H)
+ const set=near(), text=[]
+ for(const f of [...world.floors].reverse()){
+  g.beginPath()
+  for(let i=0;i<=64;i++){const a=i/64*Math.PI*2,p=project(Math.cos(a)*WIDE,f.y,Math.sin(a)*WIDE);i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y)}
+  g.globalAlpha=.075;g.fillStyle=f.tone;g.fill();g.globalAlpha=.38;g.strokeStyle=f.tone;g.lineWidth=1.2;g.stroke()
+  // The floor's name sits on the rim nearest the left edge of the screen.
+  const a=Math.PI-cam.yaw, p=project(Math.cos(a)*WIDE,f.y,Math.sin(a)*WIDE)
+  if(cam.pitch<1.2)text.push({x:p.x-8,y:p.y-12,s:f.name,tone:f.tone,rank:1e6,bold:true,left:true,alpha:1})
+ }
+ for(const l of world.links)line(l,!set?(l.kind==='run'?.62:.34):l.a===picked||l.b===picked?1:.06,time)
+ if(set&&world.hub?.from===picked)for(const p of world.hub.to)if(!world.links.some(l=>l.a===picked&&l.b===p))line({a:picked,b:p,kind:'plan',t:0},.3,time)
+ const spots=world.nodes.map(p=>({p,s:project(p.x,p.y,p.z)})).sort((a,b)=>a.s.d-b.s.d)
+ for(const {p,s} of spots){
+  const dim=set&&!set.has(p), r=size(p)*Math.max(.62,s.k)*(p===picked||p===over?1.25:1)
+  p.sx=s.x;p.sy=s.y;p.sr=r
+  g.globalAlpha=dim?.16:1
+  const b=g.createRadialGradient(s.x-r*.35,s.y-r*.4,r*.1,s.x,s.y,r);b.addColorStop(0,'#fff');b.addColorStop(.35,p.tone);b.addColorStop(1,'#1a2635')
+  g.fillStyle=b;g.beginPath();g.arc(s.x,s.y,r,0,7);g.fill()
+  if(recent(p)&&!dim){g.globalAlpha=.75;g.strokeStyle='#fff';g.lineWidth=1.3;g.beginPath();g.arc(s.x,s.y,r+4,0,7);g.stroke()}
+  if(p===picked){g.globalAlpha=1;g.strokeStyle='#fff';g.lineWidth=2.4;g.beginPath();g.arc(s.x,s.y,r+4,0,7);g.stroke()}
+  text.push({x:s.x,y:s.y+r+13,s:p.label,rank:p===picked||p===over?1e7:dim?-1:(set?1e5:0)+p.degree*1e3+s.d,alpha:dim?.2:1,node:p})
+ }
+ // Names in order of importance; one that would cover another waits for a turn or a zoom.
+ const used=[]
+ g.textBaseline='middle';g.lineJoin='round'
+ for(const t of text.sort((a,b)=>b.rank-a.rank)){
+  if(t.rank<0)continue
+  const px=t.bold?13:Math.round(Math.max(11,Math.min(15,12*Math.sqrt(cam.zoom))))
+  g.font=(t.bold||t.node===picked?'700 ':'')+px+'px system-ui,"Hiragino Sans","Noto Sans JP",sans-serif'
+  const w=g.measureText(t.s).width, x=t.left?Math.max(10,t.x-w):t.x-w/2, box=[x-3,t.y-px*.65,x+w+3,t.y+px*.65]
+  if(t.rank<1e6&&used.some(b=>box[0]<b[2]&&box[2]>b[0]&&box[1]<b[3]&&box[3]>b[1]))continue
+  used.push(box)
+  g.globalAlpha=t.alpha;g.strokeStyle='#0b111a';g.lineWidth=4;g.strokeText(t.s,x,t.y);g.fillStyle=t.tone||'#e8eef7';g.fillText(t.s,x,t.y)
+ }
+ g.globalAlpha=1
+}
+const hit=(x,y)=>{let best=null,d=1e9;for(const p of world.nodes){const e=Math.hypot(p.sx-x,p.sy-y);if(e<Math.max(16,p.sr+7)&&e<d){d=e;best=p}}return best}
+
+// Repository dates come from GitHub's public list, so nothing private can appear here.
+const recent=p=>!inside&&moved.has(p.id)&&Date.now()-moved.get(p.id)<7*864e5
+const ago=t=>{const d=Math.floor((Date.now()-t)/864e5);return d<1?'今日':d+'日前'}
+function show(){
+ info.hidden=!picked;stage.classList.toggle('busy',!!picked);dirty=true
+ for(const b of $('#list').querySelectorAll('button'))b.dataset.id===picked?.id?b.setAttribute('aria-current','true'):b.removeAttribute('aria-current')
+ if(!picked)return
+ const p=picked, kids=[make('h2',p.label)], shut=make('button','閉じる')
+ shut.id='shut';shut.onclick=()=>pick(null)
+ const key=make('span',p.floor,'key');key.style.setProperty('--tone',p.tone)
+ kids.push(key,make('p',p.text),make('small',p.id+(moved.has(p.id)&&!inside?'　最後の更新：'+ago(moved.get(p.id)):'')))
+ const go=make('p'), link=(t,h)=>{const a=make('a',t);a.href=h;if(/^https:/.test(h)){a.target='_blank';a.rel='noopener noreferrer'}a.style.marginRight='14px';go.append(a)}
+ if(p.site)link(inside?'開く':'サイト',p.site)
+ if(!inside)link('GitHub','https://github.com/gentaron/'+p.id)
+ else if(p.id.includes('/'))link('コード','https://github.com/gentaron/project-ant/blob/master/'+p.id)
+ if(go.childNodes.length)kids.push(go)
+ const KIND={run:'',plan:'（まだ予定・設定だけ）',past:''}
+ const part=(title,rows)=>{
+  if(!rows.length)return
+  const ul=make('ul')
+  for(const [q,what] of rows){const li=make('li'),b=make('button',q.label);b.append(make('small',what));b.onclick=()=>pick(q);li.append(b);ul.append(li)}
+  kids.push(make('h3',title),ul)
+ }
+ part('ここから渡す',world.links.filter(l=>l.a===p).map(l=>[l.b,l.what+KIND[l.kind]]))
+ part('ここが受け取る',world.links.filter(l=>l.b===p).map(l=>[l.a,l.what+KIND[l.kind]]))
+ if(world.hub?.from===p)kids.push(make('h3','頼めば作業できる先'),make('p','公開のもので '+world.hub.to.length+' 個。地図の薄い点線がその範囲です。'))
+ else if(world.hub?.to.includes(p))kids.push(make('p','agent-runner に修正を頼めます。'))
+ if(!p.degree)kids.push(make('p','ほかとはつながっていない、単独の作品です。'))
+ if(p.id==='project-ant'&&!inside){const b=make('button','中の仕組みを見る');b.onclick=()=>mode(true);kids.push(b)}
+ info.replaceChildren(shut,...kids);info.scrollTop=0
+}
+function pick(p){picked=p;show()}
+function list(){
+ const q=$('#find').value.trim().toLowerCase(), out=[]
+ for(const f of world.floors){
+  const rows=f.nodes.filter(p=>!q||(p.id+p.label+p.text).toLowerCase().includes(q))
+  if(!rows.length)continue
+  const h=make('h2',f.name);h.style.setProperty('--tone',f.tone);out.push(h)
+  for(const p of rows){const b=make('button',p.label);b.dataset.id=p.id;b.title=p.id;b.onclick=()=>{$('aside').classList.remove('open');pick(p)};out.push(b)}
+ }
+ $('#list').replaceChildren(...out.length?out:[make('p','見つかりませんでした')])
+ for(const b of $('#list').querySelectorAll('button'))if(b.dataset.id===picked?.id)b.setAttribute('aria-current','true')
+}
+function mode(next){
+ inside=next;$('#all').setAttribute('aria-pressed',!next);$('#in').setAttribute('aria-pressed',next)
+ $('#dash').textContent=next?'鍵や接続を待っている':'予定・設定に書いてあるだけ';$('#old').hidden=next;note()
+ over=null;$('#find').value='';build();list();pick(null)
+}
+const note=()=>{$('#fresh').textContent=inside||!moved.size?'':'白い輪：この7日で更新'}
+$('#all').onclick=()=>mode(false);$('#in').onclick=()=>mode(true)
+$('#find').oninput=list
+$('#menu').onclick=()=>$('aside').classList.add('open');$('#fold').onclick=()=>$('aside').classList.remove('open')
+const flat=()=>(goal||cam).pitch>1.2
+const tilt=()=>$('#tilt').textContent=flat()?'横から見る':'上から見る'
+$('#tilt').onclick=()=>{goal={...cam,pitch:flat()?START.pitch:1.5};tilt()}
+$('#home').onclick=()=>{stop();goal={...START};tilt();pick(null)}
+const stop=()=>{spinning=false;$('#spin').textContent='回す'}
+$('#spin').onclick=()=>{if(spinning)return stop();spinning=true;$('#spin').textContent='止める'}
+let drag=null;const fingers=new Map()
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);fingers.set(e.pointerId,e);drag={x:e.clientX,y:e.clientY,far:fingers.size>1?99:0,span:0};goal=null;cv.classList.add('held')}
+cv.onpointermove=e=>{
+ const box=cv.getBoundingClientRect()
+ if(!drag){const p=hit(e.clientX-box.left,e.clientY-box.top);if(p!==over){over=p;dirty=true;cv.classList.toggle('over',!!p)}return}
+ fingers.set(e.pointerId,e);dirty=true
+ if(fingers.size>1){
+  const [a,b]=[...fingers.values()], span=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)
+  if(drag.span)cam.zoom=Math.max(.6,Math.min(3.5,cam.zoom*span/drag.span))
+  drag.span=span;drag.far=99;return
+ }
+ const dx=e.clientX-drag.x,dy=e.clientY-drag.y
+ drag.x=e.clientX;drag.y=e.clientY;drag.far+=Math.abs(dx)+Math.abs(dy)
+ if(drag.far>5){cam.yaw-=dx*.006;cam.pitch=Math.max(.06,Math.min(1.5,cam.pitch+dy*.005));tilt()}
+}
+cv.onpointerup=cv.onpointercancel=e=>{
+ const d=drag;fingers.delete(e.pointerId);if(fingers.size)return
+ drag=null;cv.classList.remove('held')
+ if(d&&d.far<=5&&e.type==='pointerup'){const b=cv.getBoundingClientRect();pick(hit(e.clientX-b.left,e.clientY-b.top))}
+}
+cv.onpointerleave=()=>{over=null;dirty=true}
+cv.addEventListener('wheel',e=>{e.preventDefault();goal=null;cam.zoom=Math.max(.6,Math.min(3.5,cam.zoom*Math.exp(-e.deltaY*.0012)));dirty=true},{passive:false})
+addEventListener('keydown',e=>{if(e.key==='Escape')pick(null)})
+new ResizeObserver(resize).observe(stage)
+async function sync(){
+ let rows
+ try{const r=await fetch('https://api.github.com/users/gentaron/repos?per_page=100&type=owner&sort=pushed',{credentials:'omit'});if(!r.ok)return;rows=await r.json()}catch{return}
+ if(!Array.isArray(rows)||!rows.length)return
+ moved=new Map(rows.map(r=>[r.name,Date.parse(r.pushed_at)]))
+ // A full page may be cut short; only a complete list can say that something is gone or no longer public.
+ if(rows.length<100)for(const f of ALL.floors)f[2]=f[2].filter(n=>moved.has(n[0]))
+ const known=new Set(ALL.floors.flatMap(f=>f[2].map(n=>n[0])))
+ for(const r of rows)if(!known.has(r.name))ALL.floors.at(-1)[2].push([r.name,r.name,(r.description||'説明はまだありません。')+'（地図に自動で追加）'])
+ note()
+ if(!inside){const id=picked?.id;build();list();pick(world.by.get(id)||null)}
+}
+build();list();resize();note();requestAnimationFrame(frame);sync()
+</script></html>
