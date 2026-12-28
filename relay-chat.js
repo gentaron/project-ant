@@ -20,8 +20,8 @@ function quick(req,res){
 const handlers={'/api/cpu':require('./api/cpu'),'/api/inference':require('./api/inference'),
  '/api/health':require('./api/health'),'/api/activity':require('./api/activity'),
  '/api/chat':require('./api/chat'),'/api/session':require('./api/session'),
- '/api/compute':require('./api/compute'),'/api/quick':quick}
-const pages={'/':'index.html','/inference.html':'inference.html','/chat.html':'chat.html','/map.html':'map.html'}
+ '/api/compute':require('./api/compute'),'/api/quick':quick,'/api/dots':require('./api/dots')}
+const pages={'/':'index.html','/inference.html':'inference.html','/chat.html':'chat.html','/map.html':'map.html','/dots.html':'dots.html'}
 http.createServer(async(req,res)=>{
  try{
   const address='127.0.0.1:8787'
@@ -36,7 +36,7 @@ http.createServer(async(req,res)=>{
   req.setEncoding('utf8')
   for await(const chunk of req){raw+=chunk;if(raw.length>400000)return res.writeHead(413).end()}
   if(raw)req.body=JSON.parse(raw)
-  if(['/api/cpu','/api/chat','/api/session','/api/compute','/api/quick'].includes(path)&&req.headers.authorization==='Bearer local')req.headers.authorization='Bearer '+key
+  if(['/api/cpu','/api/chat','/api/session','/api/compute','/api/quick','/api/dots'].includes(path)&&req.headers.authorization==='Bearer local')req.headers.authorization='Bearer '+key
   await handlers[path](req,res)
  }catch{res.writeHead(400).end()}
 }).listen(8787,'127.0.0.1')

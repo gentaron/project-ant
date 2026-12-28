@@ -1,0 +1,256 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
+<title>RELAY ドッツ</title>
+<style>
+:root{color-scheme:dark;--bg:#0b111a;--side:#101824;--field:#151f2d;--line:#263547;--text:#e8eef7;--soft:#9fb2c4;--mint:#75eed2;--warn:#ffc58a}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.75 system-ui,"Hiragino Sans","Noto Sans JP",sans-serif;display:flex;height:100dvh}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:1px solid var(--line);border-radius:10px;padding:6px 14px;font-size:14px;white-space:nowrap}
+button:hover{border-color:var(--mint)}:focus-visible{outline:2px solid var(--mint);outline-offset:2px}button:disabled{opacity:.45;cursor:default}
+a{color:var(--mint)}.warn{color:var(--warn)}.go{background:var(--mint);color:#062019;border:0;font-weight:700}
+aside{width:232px;flex:none;background:var(--side);padding:16px;display:flex;flex-direction:column;gap:12px}
+#dots{flex:1;overflow:auto;margin:0 -6px;padding:0 6px}
+#dots button{display:flex;align-items:center;gap:10px;width:100%;border-color:transparent;color:var(--soft);overflow:hidden}
+#dots button[aria-current]{background:var(--field);color:var(--text)}
+.orb{width:12px;height:12px;flex:none;border-radius:50%;background:#46586b}.orb.on{background:var(--mint)}
+aside a{font-size:14px;text-decoration:none}
+main{flex:1;min-width:0;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:8px;padding:10px 16px}header b{margin-right:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#room{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.7fr) minmax(280px,1fr);gap:16px;padding:0 16px 16px}
+#left{min-width:0;display:flex;flex-direction:column;gap:8px;overflow:auto}
+#where{display:flex;gap:8px}#where input{flex:1;min-width:0;background:var(--field);border:1px solid var(--line);border-radius:10px;padding:5px 12px;font-size:14px;color:var(--soft)}
+#screen{position:relative;aspect-ratio:1280/800;background:var(--side);border:1px solid var(--line);border-radius:14px;overflow:hidden;flex:none}
+#screen img{width:100%;height:100%;display:block;cursor:crosshair}
+#cover{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;text-align:center;padding:24px;color:var(--soft)}
+#hand{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-3px 0 0 -3px;pointer-events:none;transition:left .45s ease,top .45s ease}
+#hand svg{display:block;filter:drop-shadow(0 1px 3px #000)}
+#hand.tap::after{content:"";position:absolute;left:-15px;top:-15px;width:36px;height:36px;border:3px solid var(--mint);border-radius:50%;animation:tap .5s ease-out both}
+@keyframes tap{from{transform:scale(.3)}to{transform:scale(1.2);opacity:0}}
+#now{position:absolute;left:12px;right:12px;bottom:12px;background:#0b111ae8;border-radius:12px;padding:8px 14px;font-size:14px;pointer-events:none}
+#self{display:flex;flex-wrap:wrap;gap:8px}#self input{flex:1;min-width:140px;background:var(--field);border:1px solid var(--line);border-radius:10px;padding:5px 12px;font-size:14px}
+small{color:var(--soft);line-height:1.6}
+#right{min-width:0;min-height:0;display:flex;flex-direction:column;gap:10px}
+#log{flex:1;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere}
+#log div{white-space:pre-wrap}.me{background:#203147;border-radius:16px;padding:8px 14px;margin:14px 0 12px auto;max-width:90%;width:fit-content}
+.say{margin:12px 0}.did,.note{color:var(--soft);font-size:13px;border-left:2px solid var(--line);padding-left:10px}
+#ask{border:1px solid var(--warn);border-radius:14px;padding:12px 14px}#ask p{margin:0 0 10px;white-space:pre-line;overflow-wrap:anywhere}#ask div{display:flex;gap:8px;flex-wrap:wrap}
+#state{color:var(--soft);font-size:13px;min-height:24px}#state.warn{color:var(--warn)}
+#state.busy::before{content:"";display:inline-block;width:9px;height:9px;margin-right:8px;border-radius:50%;background:var(--mint);animation:beat 1.1s ease-in-out infinite}
+@keyframes beat{50%{opacity:.25}}
+#form{background:var(--field);border:1px solid #3a4e63;border-radius:20px;padding:10px 10px 10px 16px}#form:focus-within{border-color:var(--mint)}
+#box{display:block;width:100%;border:0;outline:0;background:none;resize:none;max-height:30dvh;padding:4px 0;line-height:1.6}
+#form div{display:flex;align-items:center;gap:8px}#form label{font-size:13px;color:var(--soft);margin-right:auto;display:flex;gap:6px;align-items:center}
+#send{min-height:40px;border-radius:14px;min-width:68px}#mic.on{border-color:var(--warn);color:var(--warn)}
+#hello{margin:auto;width:min(100% - 40px,560px)}h1{font-size:28px;line-height:1.45;margin:0 0 12px;text-wrap:balance}#hello p{color:var(--soft)}
+#hello form{display:flex;gap:8px;flex-wrap:wrap}#hello input{flex:1;min-width:180px;background:var(--field);border:1px solid var(--line);border-radius:12px;padding:9px 14px}
+#menu,#close{display:none}
+@media(max-width:860px){
+ aside{display:none;position:fixed;inset:0;width:auto;z-index:2}aside.open{display:flex}#menu,#close{display:block}
+ #room{display:flex;flex-direction:column;gap:10px;padding:0 12px calc(10px + env(safe-area-inset-bottom))}#left{overflow:visible;flex:none}#right{flex:1}
+ #self:not(.open),#self:not(.open)+small{display:none}header{gap:6px;padding:8px 12px}header button{padding:5px 8px;font-size:13px}h1{font-size:24px}}
+@media(min-width:861px){#own{display:none}}
+@media(prefers-reduced-motion:reduce){#hand{transition:none}#hand.tap::after,#state.busy::before{animation:none}}
+</style>
+<aside><button id="close">閉じる</button><button id="fresh">新しいドット</button><nav id="dots" aria-label="ドットの一覧"></nav>
+<a href="/chat.html">チャット</a><a href="/">計算資源の画面</a><a href="/map.html">全体の地図</a></aside>
+<main><header><button id="menu">一覧</button><b id="name">リレードッツ</b><button id="voice" aria-pressed="false" hidden>声で返事</button><button id="own" hidden>自分で操作</button><button id="rest" hidden>休ませる</button><button id="drop" hidden>消す</button></header>
+<section id="hello"><h1>ネットの用事を任せる相棒</h1>
+<p id="intro">ドットは、クラウドに自分専用のパソコンを1台持っています。頼むと、本物のブラウザを開いて、探して、押して、読んで、まとめます。3つまで作れます。</p>
+<form id="birth"><input id="called" maxlength="24" placeholder="名前（例：しらべもの係）" aria-label="ドットの名前" required><button class="go">作る</button></form><p id="oops" role="alert" class="warn"></p></section>
+<section id="room" hidden><div id="left">
+<form id="where"><button type="button" id="back" aria-label="前のページへ">←</button><input id="url" inputmode="url" aria-label="いまのアドレス" autocomplete="off" spellcheck="false"></form>
+<div id="screen"><img id="shot" alt="ドットの画面" hidden><div id="hand" hidden><svg width="26" height="26" viewBox="0 0 26 26"><path d="M3 2l18 10-8 2-4 8z" fill="#75eed2" stroke="#062019" stroke-width="1.6" stroke-linejoin="round"/></svg></div><div id="now" hidden></div><div id="cover"><span id="why"></span><button id="wake" class="go" hidden>起こす</button></div></div>
+<form id="self"><input id="keys" aria-label="画面に打ち込む文字" placeholder="画面に打ち込む文字" autocomplete="off"><button>打ち込む</button><button type="button" data-key="Enter">Enter</button><button type="button" data-key="Tab">次の欄</button><button type="button" data-key="Backspace">1字消す</button><button type="button" data-move="up">↑</button><button type="button" data-move="down">↓</button></form>
+<small id="tip">画面を押すと、自分で操作できます。押すとドットはすぐ手を止めます。ここで打った文字はAIに送りません。ただし画面に表示された文字は、次に頼んだときAIが読みます。</small></div>
+<div id="right"><div id="log" aria-live="polite"></div>
+<div id="ask" hidden><p></p><div><button id="yes" class="go">いいよ</button><button id="no">やめて</button></div></div>
+<div id="state" role="status"></div>
+<form id="form"><textarea id="box" rows="1" aria-label="頼みごと" placeholder="頼みごとを入力"></textarea><div><label><input type="checkbox" id="strong">賢いAIを優先（ゆっくり）</label><button type="button" id="mic" hidden>声で頼む</button><button id="send" class="go">頼む</button></div></form></div></section></main>
+<script>
+const $=s=>document.querySelector(s), local=location.origin==='http://127.0.0.1:8787'
+const make=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
+const pause=ms=>new Promise(r=>setTimeout(r,ms))
+let list=[], id=null, state=null, live=null, tick=0, speak=false, spoken=0, asleep=false
+const WHY={forbidden:'ログインが必要です。先にチャットの画面でログインしてください',not_configured:'サーバー側にアクセストークンが未設定です',no_cloud:'ここではクラウドのパソコンを使えません。公開中のRelayで開いてください',
+ not_free_plan:'Vercelが無料プランではないので、お金がかからないように止めています',free_used_up:'今月の無料枠を使い切りました。お金はかかりません。枠が戻るまで待ってください',too_many_dots:'ドットは3つまでです。どれかを消してから作ってください',
+ cloud_refused:'Vercelにパソコンの利用を断られました',cloud_error:'クラウドのパソコンでエラーが起きました',cloud_silent:'クラウドのパソコンから返事がありません',browser_error:'ブラウザがうまく動きませんでした。もう一度試してください',
+ no_dot:'このドットはもうありません',slow_down:'少し急ぎすぎです。30秒ほど待ってください',halted:'手を止めました',all_resting:'無料のAIが全部休憩中です',no_lane:'使えるAIがまだ設定されていません',secret_detected:'鍵やトークンらしい文字が画面か頼みごとに入っているので、AIに送りませんでした',
+ too_long:'ページが長すぎて読めませんでした',far:'40回動いたので、いったん止まりました',lost:'同じところで迷っています。やり方のヒントをください',cut:'途中で止まってしまいました',not_ready:'パソコンの準備中です',internal:'うまくいきませんでした',invalid_input:'送れない内容です'}
+const again=n=>n?'。あと'+(n<90?n+'秒':n<5400?Math.round(n/60)+'分':Math.round(n/3600)+'時間')+'ほどで戻ります':''
+const why=(e,n)=>(WHY[e]||WHY.internal)+again(n)
+async function api(body,raw){
+ const headers={'Content-Type':'application/json'}
+ if(local)headers.Authorization='Bearer local'
+ let r;try{r=await fetch('/api/dots',{method:'POST',headers,body:JSON.stringify(body)})}catch{throw{error:'cloud_silent'}}
+ if(raw&&r.ok)return r
+ const x=await r.json().catch(()=>({error:'internal'}))
+ if(!r.ok)throw x
+ return x
+}
+const status=(text,cls='')=>{$('#state').textContent=text;$('#state').className=cls}
+function drawList(){
+ $('#dots').replaceChildren(...list.map(d=>{
+  const b=make('button');b.append(make('span',null,'orb'+(d.awake?' on':'')),make('span',d.name))
+  if(d.id===id)b.setAttribute('aria-current','true')
+  b.onclick=()=>{$('aside').classList.remove('open');enter(d.id)};return b}))
+ $('#fresh').disabled=list.length>=3
+}
+const cover=(text,wake)=>{$('#cover').hidden=!text;$('#why').textContent=text||'';$('#wake').hidden=!wake;if(text){$('#shot').hidden=true;$('#hand').hidden=true;$('#now').hidden=true}}
+async function view(v,spot){
+ if(!v?.shot)return
+ const seat=tick
+ if(spot&&!$('#shot').hidden){
+  const h=$('#hand');h.hidden=false;h.classList.remove('tap');h.style.left=spot[0]/12.8+'%';h.style.top=spot[1]/8+'%'
+  await pause(460);h.classList.add('tap');await pause(200)
+  if(seat!==tick)return
+ }
+ cover('');$('#shot').hidden=false;$('#shot').src='data:image/jpeg;base64,'+v.shot
+ if(document.activeElement!==$('#url'))$('#url').value=v.url==='about:blank'?'':v.url
+}
+function draw(s){
+ state=s
+ const log=$('#log'), stick=log.scrollHeight-log.scrollTop-log.clientHeight<90
+ log.replaceChildren(...s.log.map(x=>{
+  const e=make('div',null,x.kind)
+  for(const [i,part] of x.text.split(/(https?:\/\/[\w\-.~:/?#@!$&'*+,;=%]+)/).entries()){
+   if(i%2){const a=make('a',part);a.href=part;a.target='_blank';a.rel='noopener noreferrer';e.append(a)}else e.append(part)
+  }
+  return e}))
+ if(stick)log.scrollTop=log.scrollHeight
+ const busy=s.status==='running'
+ $('#ask').hidden=s.status!=='allow'
+ if(s.status==='allow')$('#ask p').textContent='これをやってもいいですか？\n'+s.question
+ if(busy)status('作業中（'+s.moves+'回め）','busy')
+ else if(s.status==='paused')status(why(s.note,s.retry)+'。「続けて」と頼むと再開します','warn')
+ else status({ask:'返事を待っています',allow:'許可を待っています',hands:'画面を押して自分で入力してください。終わったら「続けて」と頼んでください',done:'できました',halted:'手を止めました。「続けて」と頼むと再開します'}[s.status]||'頼みごとを待っています',s.status==='hands'?'warn':'')
+ if(!busy)$('#now').hidden=true
+ $('#send').textContent=busy?'止める':'頼む'
+ const said=s.log.filter(x=>x.kind==='say')
+ if(speak&&said.length>spoken&&window.speechSynthesis){const u=new SpeechSynthesisUtterance(said.at(-1).text.slice(0,400));u.lang='ja-JP';speechSynthesis.cancel();speechSynthesis.speak(u)}
+ spoken=said.length
+}
+function trouble(e,seat){
+ if(seat!==tick)return
+ if(e.error==='asleep'){asleep=true;const d=list.find(x=>x.id===id);if(d)d.awake=false;drawList();cover('休んでいます。ログインや途中のページは覚えています',true);status('');return}
+ status(why(e.error,e.retry),'warn')
+}
+// Follow a job this page is not connected to: set-up, or work handed on to another server.
+async function follow(seat,wake=false){
+ let misses=0
+ while(seat===tick){
+  try{
+   const r=await api({do:'look',id,wake});wake=false;misses=0
+   if(seat!==tick)return
+   asleep=false;const d=list.find(x=>x.id===id);if(d&&!d.awake){d.awake=true;drawList()}
+   if(!r.ready){cover(r.failed?'準備をやり直しています':'専用のパソコンを準備しています。最初の1回だけ、1〜3分かかります');status('準備中','busy');$('#send').disabled=true;await pause(6000);continue}
+   $('#send').disabled=false
+   if(state?.status!=='running'||r.state.status!=='running'||r.state.moves>=(state?.moves||0))draw(r.state)
+   await view(r.view,r.spot)
+   if(r.state.status!=='running')return
+  }catch(e){if(e.error==='asleep'||e.error==='forbidden'||++misses>4)return trouble(e,seat)}
+  await pause(3500)
+ }
+}
+async function enter(next){
+ tick++;id=next;state=null;spoken=0
+ for(const s of ['#rest','#drop','#own','#room'])$(s).hidden=false
+ $('#voice').hidden=!window.speechSynthesis;$('#hello').hidden=true;$('#ask').hidden=true;$('#log').replaceChildren();$('#url').value=''
+ const d=list.find(x=>x.id===id);$('#name').textContent=d.name;document.title=d.name+' — RELAY ドッツ'
+ drawList();status('');$('#send').disabled=false;$('#send').textContent='頼む'
+ if(!d.awake){asleep=true;return cover('休んでいます。ログインや途中のページは覚えています',true)}
+ cover('つないでいます');follow(tick)
+}
+async function run(more){
+ const seat=++tick
+ $('#ask').hidden=true;status(asleep?'起こしています':'はじめます','busy');$('#send').textContent='止める'
+ let handed=false
+ try{
+  const r=await api({do:'go',id,strong:$('#strong').checked,...more},true), reader=r.body.getReader(), decoder=new TextDecoder()
+  asleep=false;let buffer=''
+  while(seat===tick){
+   const {done,value}=await reader.read();if(done)break
+   buffer+=decoder.decode(value,{stream:true})
+   const lines=buffer.split('\n');buffer=lines.pop()
+   for(const line of lines){
+    if(!line.startsWith('data:')||seat!==tick)continue
+    const x=JSON.parse(line.slice(5))
+    if(x.type==='state')draw(x.state)
+    else if(x.type==='view')await view(x.view,x.spot)
+    else if(x.type==='say'){$('#now').hidden=$('#shot').hidden;$('#now').textContent=x.text}
+    else if(x.type==='lane')status('考えています（'+x.label+'）','busy')
+    else if(x.type==='rest')status('無料のAIが混んでいます。'+x.seconds+'秒待ちます','busy')
+    else if(x.type==='more')handed=true
+   }
+  }
+  if(seat!==tick)return reader.cancel().catch(()=>{})
+  if(handed||state?.status==='running')follow(seat)
+ }catch(e){
+  if(seat!==tick)return
+  if(more.text&&!$('#box').value)$('#box').value=more.text
+  $('#send').textContent='頼む'
+  if(e.error==='not_ready')return follow(seat)
+  if(!e.error)return follow(seat)
+  trouble(e,seat)
+ }
+}
+async function own(touch){
+ if(!id)return
+ const seat=++tick;status('操作しています','busy')
+ try{const r=await api(touch?{do:'touch',id,touch}:{do:'stop',id});if(seat!==tick)return;draw(r.state);await view(r.view,touch?.act==='tap'?null:r.spot)}catch(e){trouble(e,seat)}
+}
+async function load(){
+ try{list=(await api({do:'list'})).dots;drawList();$('#oops').textContent='';if(list.length&&!id)enter(list[0].id)}
+ catch(e){$('#oops').textContent=why(e.error,e.retry);$('#birth').hidden=['no_cloud','forbidden','not_free_plan'].includes(e.error)}
+}
+$('#birth').onsubmit=async e=>{
+ e.preventDefault();const name=$('#called').value.trim(), b=$('#birth button');if(!name)return
+ b.disabled=true;$('#oops').textContent='作っています…'
+ try{const made=await api({do:'make',name});list.push({id:made.id,name,awake:true});$('#called').value='';$('#oops').textContent='';enter(made.id)}catch(x){$('#oops').textContent=why(x.error,x.retry)}
+ b.disabled=false
+}
+$('#fresh').onclick=()=>{tick++;id=null;$('aside').classList.remove('open');for(const s of ['#room','#rest','#drop','#own','#voice'])$(s).hidden=true;$('#hello').hidden=false;$('#name').textContent='リレードッツ';drawList();$('#called').focus()}
+$('#form').onsubmit=e=>{
+ e.preventDefault()
+ if($('#send').textContent==='止める')return own()
+ const text=$('#box').value.trim();if(!text)return
+ $('#box').value='';grow();run({text})
+}
+const grow=()=>{const b=$('#box');b.style.height='auto';b.style.height=b.scrollHeight+'px'}
+$('#box').oninput=grow
+$('#box').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&!matchMedia('(pointer:coarse)').matches){e.preventDefault();if($('#send').textContent!=='止める')$('#form').requestSubmit()}}
+$('#yes').onclick=()=>run({allow:true});$('#no').onclick=()=>run({allow:false})
+$('#wake').onclick=()=>{const seat=++tick;cover('起こしています');follow(seat,true)}
+$('#shot').onclick=e=>{const r=e.target.getBoundingClientRect(), x=(e.clientX-r.left)/r.width*1280, y=(e.clientY-r.top)/r.height*800
+ const h=$('#hand');h.hidden=false;h.classList.remove('tap');h.style.left=x/12.8+'%';h.style.top=y/8+'%';void h.offsetWidth;h.classList.add('tap');own({act:'tap',x,y})}
+$('#where').onsubmit=e=>{e.preventDefault();const url=$('#url').value.trim();$('#url').blur();if(url)own({act:'open',url})}
+$('#back').onclick=()=>own({act:'back'})
+$('#self').onsubmit=e=>{e.preventDefault();const text=$('#keys').value;$('#keys').value='';if(text)own({act:'type',text})}
+for(const b of document.querySelectorAll('[data-key]'))b.onclick=()=>own({act:'press',key:b.dataset.key})
+for(const b of document.querySelectorAll('[data-move]'))b.onclick=()=>own({act:'scroll',dir:b.dataset.move})
+$('#own').onclick=()=>$('#self').classList.toggle('open')
+$('#rest').onclick=async()=>{const seat=++tick;status('休ませています','busy');try{await api({do:'sleep',id});trouble({error:'asleep'},seat)}catch(e){trouble(e,seat)}}
+$('#drop').onclick=async()=>{
+ const d=list.find(x=>x.id===id);if(!confirm('「'+d.name+'」を消しますか？ ログインの記憶とこれまでのやりとりも消えます。'))return
+ const seat=++tick;try{await api({do:'drop',id});list=list.filter(x=>x!==d);if(list.length)enter(list[0].id);else $('#fresh').onclick()}catch(e){trouble(e,seat)}
+}
+$('#voice').onclick=()=>{speak=!speak;$('#voice').setAttribute('aria-pressed',speak);$('#voice').textContent=speak?'声で返事：オン':'声で返事';if(!speak)speechSynthesis.cancel()}
+const Ear=window.SpeechRecognition||window.webkitSpeechRecognition
+if(Ear){
+ let ear=null;const mic=$('#mic');mic.hidden=false;mic.title='声の文字起こしは、お使いのブラウザの機能で行います'
+ mic.onclick=()=>{
+  if(ear)return ear.stop()
+  ear=new Ear();ear.lang='ja-JP';ear.interimResults=true;let heard=''
+  mic.classList.add('on');mic.textContent='聞いています'
+  if(window.speechSynthesis)speechSynthesis.cancel()
+  ear.onresult=e=>{heard=[...e.results].map(r=>r[0].transcript).join('');$('#box').value=heard;grow()}
+  ear.onerror=e=>{if(e.error==='not-allowed')status('マイクの使用が許可されていません','warn')}
+  // Speaking is the whole request: it starts when the voice stops, and "止めて" stops the dot.
+  ear.onend=()=>{ear=null;mic.classList.remove('on');mic.textContent='声で頼む';const text=heard.trim();if(!text)return;$('#box').value=''
+   if(/^(止めて|とめて|ストップ|やめて)[。！!]?$/.test(text))own();else run({text})}
+  ear.start()
+ }
+}
+addEventListener('keydown',e=>{if(e.key==='Escape'&&state?.status==='running')own()})
+$('#menu').onclick=()=>$('aside').classList.add('open');$('#close').onclick=()=>$('aside').classList.remove('open')
+load()
+</script></html>
