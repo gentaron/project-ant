@@ -35,30 +35,30 @@ async function collect(input,options){
 }
 
 test('a full lane hands over and is left alone until it recovers',async()=>{
- const r=rig({'120b':()=>no(429,{'retry-after':'300'}),'qwen':()=>say(['こんにちは'])})
+ const r=rig({'qwen':()=>no(429,{'retry-after':'300'}),'120b':()=>say(['こんにちは'])})
  const a=await collect(ask(),r.options)
- assert.equal(a.text,'こんにちは');assert.deepEqual(a.lanes,['groq/gpt-oss-120b','groq/qwen3.8-27b'])
+ assert.equal(a.text,'こんにちは');assert.deepEqual(a.lanes,['groq/qwen3.8-27b','groq/gpt-oss-120b'])
  const b=await collect(ask(),r.options)
- assert.deepEqual(b.lanes,['groq/qwen3.8-27b'])
+ assert.deepEqual(b.lanes,['groq/gpt-oss-120b'])
 })
 test('a lane steps aside before it is refused',async()=>{
- const r=rig({'120b':()=>say(['一'],{headers:{...free,'x-ratelimit-remaining-tokens':'100','x-ratelimit-reset-tokens':'7.66s'}}),'qwen':()=>say(['二'])})
+ const r=rig({'qwen':()=>say(['一'],{headers:{...free,'x-ratelimit-remaining-tokens':'100','x-ratelimit-reset-tokens':'7.66s'}}),'120b':()=>say(['二'])})
  assert.equal((await collect(ask(),r.options)).text,'一')
  assert.equal((await collect(ask(),r.options)).text,'二')
 })
 test('a line cut mid-sentence is continued without a repeat or a gap',async()=>{
- const r=rig({'120b':()=>say(['計算を分けて、','それぞれの結果を'],{finish:null}),'qwen':()=>say(['それぞれの結果を','まとめます。'])})
+ const r=rig({'qwen':()=>say(['計算を分けて、','それぞれの結果を'],{finish:null}),'120b':()=>say(['それぞれの結果を','まとめます。'])})
  const a=await collect(ask(),r.options)
  assert.equal(a.text,'計算を分けて、それぞれの結果をまとめます。')
  assert.equal(r.calls[1].body.messages.at(-2).content,'計算を分けて、それぞれの結果を')
 })
 test('a lane that starts over replaces the first half instead of duplicating it',async()=>{
  const half='これは二十文字を確実に超えるための長めの書き出しの文章です。', full=half+'そして最後まで届きました。'
- const r=rig({'120b':()=>say([half],{finish:null}),'qwen':()=>say([full])})
+ const r=rig({'qwen':()=>say([half],{finish:null}),'120b':()=>say([full])})
  assert.equal((await collect(ask(),r.options)).text,full)
 })
 test('a stalled lane is abandoned',async()=>{
- const r=rig({'120b':()=>say(['止まる'],{hang:true}),'qwen':()=>say(['。動いた'])})
+ const r=rig({'qwen':()=>say(['止まる'],{hang:true}),'120b':()=>say(['。動いた'])})
  const real=setTimeout
  global.setTimeout=(f,ms,...a)=>real(f,ms>=10000?30:ms,...a)
  try{assert.equal((await collect(ask(),r.options)).text,'止まる。動いた')}finally{global.setTimeout=real}
@@ -81,6 +81,26 @@ test('signs of a billed Groq account stop all Groq lanes for the day',async()=>{
   assert.equal((await collect(ask(),r.options)).text,'無料')
   assert.equal(r.calls.filter(c=>c.url.includes('groq.com')).length,1)
  }
+})
+test('Google answers hard questions first and is kept out of errands and small talk',async()=>{
+ const g={...env,GEMINI_API_KEY:'k',GEMINI_FREE_ONLY:'true'}, all=()=>rig({'gemini':()=>say(['深'],{headers:{}}),'groq':()=>say(['軽'])},{env:g})
+ let r=all()
+ assert.deepEqual((await collect(ask(),r.options)).lanes,['google/gemini-4-hydrogen'])
+ assert.equal(r.calls[0].body.reasoning_effort,'high')
+ assert.deepEqual((await collect(ask('こんにちは'),all().options)).lanes,['groq/gpt-oss-20b'])
+ assert.deepEqual((await collect({...ask(),route:'swift'},all().options)).lanes,['groq/gpt-oss-120b'])
+ assert.ok(lanes({...g,GEMINI_FREE_ONLY:''}).every(l=>l.provider!=='google'))
+ assert.ok(lanes({...g,RELAY_INFERENCE_ENABLED:''}).every(l=>l.provider!=='google'))
+})
+test('a day of Google used up rests that model only, for longer than a busy minute',async()=>{
+ let now=1e12
+ const g={...env,GEMINI_API_KEY:'k',GEMINI_FREE_ONLY:'true'}
+ const r=rig({'hydrogen':()=>new Response('[{"error":{"details":[{"quotaId":"GenerateRequestsPerDayPerProjectPerModel-FreeTier"}]}}]',{status:429}),'3.8-flash':()=>say(['次'],{headers:{}})},{env:g,clock:()=>now})
+ assert.deepEqual((await collect(ask(),r.options)).lanes,['google/gemini-4-hydrogen','google/gemini-3.8-flash'])
+ now+=10*60000
+ assert.deepEqual((await collect(ask(),r.options)).lanes,['google/gemini-3.8-flash'])
+ now+=60*60000
+ assert.equal((await collect(ask(),r.options)).lanes[0],'google/gemini-4-hydrogen')
 })
 test('OpenRouter is skipped unless its key can spend nothing',async()=>{
  const only={...env,GROQ_API_KEY:'',CLOUDFLARE_AI_TOKEN:''}
@@ -109,7 +129,7 @@ test('callers cannot choose models, roles or extra fields',async()=>{
  assert.equal(r.calls.length,0)
 })
 test('closing the page stops the upstream call and tries no other lane',async()=>{
- const stop=new AbortController(), r=rig({'120b':()=>say(['途中'],{hang:true})},{signal:stop.signal})
+ const stop=new AbortController(), r=rig({'qwen':()=>say(['途中'],{hang:true})},{signal:stop.signal})
  for await(const e of chat(ask(),r.options))if(e.type==='text')stop.abort()
  assert.equal(r.calls.length,1)
 })

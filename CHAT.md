@@ -4,10 +4,13 @@
 
 ## レーンの順番
 
-1. Groq（gpt-oss-120b → qwen3.8-27b → gpt-oss-20b。枠はモデルごと。短いあいさつは 20b から）
-2. Cloudflare Workers AI（gemma-4-26b）
-3. OpenRouter（openrouter/free）
-4. 自分のCPU（GSQ → Neutrino-2）
+1. Google（gemini-4-hydrogen → gemini-3.8-flash。考えてから答えるので、出だしまで1分ほどかかることがある。無料枠は1日20回ほど）
+2. Groq（qwen3.8-27b → gpt-oss-120b → gpt-oss-20b。枠はモデルごと）
+3. Cloudflare Workers AI（gemma-4-26b）
+4. OpenRouter（openrouter/free）
+5. 自分のCPU（GSQ → Neutrino-2）
+
+短いあいさつは gpt-oss-20b から。計算の読み取りと結果の解説は Groq から始め、Google の回数を質問のために残す。
 
 設定したレーンだけが並ぶ。「自分のCPUだけ」を選ぶと、会話は外部に出ない。
 
@@ -22,6 +25,7 @@
 ## お金の歯止め
 
 - Groq: 1日の上限ヘッダーが100を超えるか、ないとき、課金ありとみなして全Groqレーンを24時間止める（最初の1要求は送られる）。支払い方法を登録しないこと。
+- Google: 課金を設定していないプロジェクトのキーだけを使う。課金ありかどうかは応答から見分けられないので、課金を付けたら `GEMINI_FREE_ONLY` を消す。
 - Cloudflare: Workers Free のアカウントだけで使う。枠を超えた要求はエラーになる。Workers Paid では超過分が課金されるので、`CLOUDFLARE_FREE_ONLY` を設定しない。
 - OpenRouter: 上限0・使用0のキーであることを確かめてから送り、価格上限0を付ける。
 - `RELAY_INFERENCE_ENABLED` を消して再デプロイすると、外部レーンは全部止まる。
@@ -33,6 +37,7 @@
 - トークンを入れるのは最初の1回だけ。以後は HttpOnly・Secure・SameSite=Strict の署名付きCookie（30日）。`RELAY_INFERENCE_TOKEN` を変えると全端末がログアウトする。
 - 書き込み要求は同一オリジンだけ。プレビュー環境では動かない。
 - 秘密鍵やAPIキーらしい文字列を含む会話は外部に送らない（形で見分けるので、すべては見つけられない）。
+- Google の無料枠に送った会話は、Google の製品改善に使われ、人が読むこともある。私的な話は「自分のCPUだけ」で。
 - 返事は文字としてだけ描画する。上流のエラー本文と会話はサーバーに記録しない。
 - 会話はブラウザの localStorage に平文で残る。共用の端末では「会話をすべて消す」を使う。
 
@@ -42,6 +47,7 @@
 |---|---|
 | `RELAY_INFERENCE_TOKEN` | ログイン用。無作為の32文字以上 |
 | `RELAY_INFERENCE_ENABLED` | `true` |
+| `GEMINI_API_KEY`, `GEMINI_FREE_ONLY` | 課金なしのプロジェクトで作ったキーと `true` |
 | `GROQ_API_KEY`, `GROQ_FREE_ONLY` | キーと `true` |
 | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_AI_TOKEN`, `CLOUDFLARE_FREE_ONLY` | Workers AI のテンプレートで作ったトークン（Read と Edit）と `true` |
 | `OPENROUTER_API_KEY` | 上限0のキー。`RELAY_OPENROUTER_ALLOW_LOGGING=true` で、入力を保存しうる提供元も許す |
