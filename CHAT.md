@@ -5,12 +5,13 @@
 ## レーンの順番
 
 1. Google（gemini-4-hydrogen → gemini-3.8-flash。考えてから答えるので、出だしまで1分ほどかかることがある。無料枠は1日20回ほど）
-2. Groq（qwen3.8-27b → gpt-oss-120b → gpt-oss-20b。枠はモデルごと）
-3. Cloudflare Workers AI（gemma-4-26b）
-4. OpenRouter（openrouter/free）
-5. 自分のCPU（GSQ → Neutrino-2）
+2. OpenRouter の GLM 5.3（無料版。提供が終わったら1日休ませて飛ばす）
+3. Groq（qwen3.8-27b → gpt-oss-120b → gpt-oss-20b。枠はモデルごと）
+4. Cloudflare Workers AI（gemma-4-26b）
+5. OpenRouter（openrouter/free）
+6. 自分のCPU（GSQ → Neutrino-2）
 
-短いあいさつは gpt-oss-20b から。計算の読み取りと結果の解説は Groq から始め、Google の回数を質問のために残す。
+短いあいさつは gpt-oss-20b から。計算の読み取りと結果の解説は Groq から始め、Google と GLM の回数を質問のために残す。
 
 設定したレーンだけが並ぶ。「自分のCPUだけ」を選ぶと、会話は外部に出ない。
 

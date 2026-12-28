@@ -4,7 +4,8 @@ const {chat,lanes,Health,seam,fit,seconds}=require('../lib/chat-router')
 const {issue,authorized}=require('../lib/session')
 const TOKEN='t'.repeat(40)
 const env={RELAY_INFERENCE_ENABLED:'true',RELAY_INFERENCE_TOKEN:TOKEN,GROQ_API_KEY:'g',GROQ_FREE_ONLY:'true',CLOUDFLARE_AI_TOKEN:'c',CLOUDFLARE_FREE_ONLY:'true',
- CLOUDFLARE_ACCOUNT_ID:'a'.repeat(32),OPENROUTER_API_KEY:'o',RELAY_GSQ_URL:'http://127.0.0.1:8083',RELAY_GSQ_TOKEN:'x'.repeat(32),RELAY_GSQ_FREE_ONLY:'true'}
+ CLOUDFLARE_ACCOUNT_ID:'a'.repeat(32),RELAY_GSQ_URL:'http://127.0.0.1:8083',RELAY_GSQ_TOKEN:'x'.repeat(32),RELAY_GSQ_FREE_ONLY:'true'}
+const open={...env,OPENROUTER_API_KEY:'o'}
 const free={'x-ratelimit-limit-requests':'100','x-ratelimit-remaining-requests':'50','x-ratelimit-remaining-tokens':'8000'}
 const say=(parts,{finish='stop',headers=free,hang=false,cost}={})=>new Response(new ReadableStream({start(c){
  const put=x=>c.enqueue(new TextEncoder().encode('data: '+(typeof x==='string'?x:JSON.stringify(x))+'\n\n'))
@@ -64,7 +65,7 @@ test('a stalled lane is abandoned',async()=>{
  try{assert.equal((await collect(ask(),r.options)).text,'止まる。動いた')}finally{global.setTimeout=real}
 })
 test('every outside lane down: own CPU answers; nothing left: an honest error',async()=>{
- const r=rig({'8083':()=>say(['自前'])})
+ const r=rig({'8083':()=>say(['自前'])},{env:open})
  const a=await collect(ask(),r.options)
  assert.equal(a.text,'自前');assert.equal(a.lanes.at(-1),'cpu/gsq')
  await assert.rejects(collect(ask(),rig({}).options),e=>e.message==='all_resting'||e.status===503)
@@ -103,13 +104,22 @@ test('a day of Google used up rests that model only, for longer than a busy minu
  assert.equal((await collect(ask(),r.options)).lanes[0],'google/gemini-4-hydrogen')
 })
 test('OpenRouter is skipped unless its key can spend nothing',async()=>{
- const only={...env,GROQ_API_KEY:'',CLOUDFLARE_AI_TOKEN:''}
+ const only={...open,GROQ_API_KEY:'',CLOUDFLARE_AI_TOKEN:''}
  const r=rig({key:()=>Response.json({data:{limit:5,usage:0,limit_remaining:5}}),'8083':()=>say(['自前'])},{env:only})
  assert.equal((await collect(ask(),r.options)).text,'自前')
  assert.ok(r.calls.every(c=>!c.url.includes('openrouter')))
  const ok=rig({'openrouter':()=>say(['無料'])},{env:only})
  await collect(ask(),ok.options)
  assert.deepEqual(ok.calls[0].body.provider,{max_price:{prompt:0,completion:0,request:0,image:0,audio:0},data_collection:'deny'})
+})
+test('a stronger free model on OpenRouter goes first; once withdrawn it is left alone for the day',async()=>{
+ let now=1e12
+ const r=rig({'glm':()=>no(404),'qwen':()=>say(['次'],{headers:free})},{env:open,clock:()=>now})
+ assert.deepEqual((await collect(ask(),r.options)).lanes,['openrouter/glm-5.3','groq/qwen3.8-27b'])
+ const sent=r.calls[0].body
+ assert.equal(sent.model,'z-ai/glm-5.3:free');assert.equal(sent.provider.max_price.completion,0);assert.equal(sent.provider.data_collection,'deny')
+ now+=3600000
+ assert.deepEqual((await collect(ask(),r.options)).lanes,['groq/qwen3.8-27b'])
 })
 test('CPU-only and secret-bearing chats never leave',async()=>{
  const r=rig({'8083':()=>say(['内側']),'groq':()=>say(['外'])})
@@ -119,7 +129,7 @@ test('CPU-only and secret-bearing chats never leave',async()=>{
  await assert.rejects(collect(ask('-----BEGIN PRIVATE KEY-----'),{...r.options,env:{...env,RELAY_GSQ_URL:''}}),/secret_detected/)
 })
 test('emergency stop removes every outside lane',()=>{
- assert.ok(lanes({...env,RELAY_INFERENCE_ENABLED:'false'}).every(l=>!l.external))
+ assert.ok(lanes({...open,RELAY_INFERENCE_ENABLED:'false',GEMINI_API_KEY:'k',GEMINI_FREE_ONLY:'true'}).every(l=>!l.external))
  assert.ok(lanes({...env,GROQ_FREE_ONLY:'',CLOUDFLARE_FREE_ONLY:''}).every(l=>!['groq','cloudflare'].includes(l.provider)))
 })
 test('callers cannot choose models, roles or extra fields',async()=>{
