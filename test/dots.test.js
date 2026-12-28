@@ -88,6 +88,7 @@ test('no free plan, no cloud computer; a used-up allowance is an error, not a bi
  await assert.rejects(new Cloud(token(id),{fetcher:async()=>new Response('{}',{status:402})}).list(),/free_used_up/)
  const cloud=new Cloud(token(id),{fetcher:async()=>Response.json({sandboxes:[1,2,3].map(n=>({name:'dot-'+n,status:'stopped'}))})})
  await assert.rejects(cloud.make('a'),/too_many_dots/)
+ assert.deepEqual(await new Cloud(token(id),{fetcher:async()=>new Response('{}',{status:404})}).list(),[])
 })
 test('a job whose server disappeared does not look busy for ever',()=>{
  const s=job('x',{status:'running',beat:0});assert.equal(open(s,1).status,'running');assert.deepEqual([open(s,1e9).status,open(s,1e9).note],['paused','cut'])
