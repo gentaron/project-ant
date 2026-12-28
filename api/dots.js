@@ -40,7 +40,7 @@ async function go(req,res,cloud,q,env){
   }else if(q.allow===true&&state.status==='allow')add(state,'note','「'+state.question+'」を許可')
   else if(q.allow===false&&state.status==='allow'){delete state.pending;add(state,'me','「'+state.question+'」はしないで。ほかの方法を探すか、ここで終えて')}
   else if(!state.task)bad()
-  Object.assign(state,{moves:0,again:0,last:'',hops:0,strong:q.strong===true,retry:undefined})
+  Object.assign(state,{moves:0,again:0,last:'',hops:0,stage:undefined,brain:['auto','local'].includes(q.brain)?q.brain:'swift',retry:undefined})
   await cloud.hand(session,{begin:run,state:{...state,status:'running',beat:Date.now()}})
  }
  let gone=false
@@ -52,7 +52,7 @@ async function go(req,res,cloud,q,env){
  res.write(': \n\n')
  const beat=setInterval(()=>{if(!gone)res.write(': \n\n')},10000)
  try{
-  const steps=work({cloud,session,state,run,strong:state.strong,until:Date.now()+LONG,env,health})
+  const steps=work({cloud,session,state,run,brain:state.brain,until:Date.now()+LONG,env,health})
   let step
   while(!(step=await steps.next()).done)send(step.value)
   if(step.value==='more'){

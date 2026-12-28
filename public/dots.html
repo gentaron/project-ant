@@ -39,7 +39,7 @@ small{color:var(--soft);line-height:1.6}
 @keyframes beat{50%{opacity:.25}}
 #form{background:var(--field);border:1px solid #3a4e63;border-radius:20px;padding:10px 10px 10px 16px}#form:focus-within{border-color:var(--mint)}
 #box{display:block;width:100%;border:0;outline:0;background:none;resize:none;max-height:30dvh;padding:4px 0;line-height:1.6}
-#form div{display:flex;align-items:center;gap:8px}#form label{font-size:13px;color:var(--soft);margin-right:auto;display:flex;gap:6px;align-items:center}
+#form div{display:flex;align-items:center;gap:8px}#brain{font:inherit;font-size:13px;color:var(--soft);background:none;border:0;margin-right:auto;min-width:0;max-width:210px;text-overflow:ellipsis}#brain option{background:var(--field)}
 #send{min-height:40px;border-radius:14px;min-width:68px}#mic.on{border-color:var(--warn);color:var(--warn)}
 #hello{margin:auto;width:min(100% - 40px,560px)}h1{font-size:28px;line-height:1.45;margin:0 0 12px;text-wrap:balance}#hello p{color:var(--soft)}
 #hello form{display:flex;gap:8px;flex-wrap:wrap}#hello input{flex:1;min-width:180px;background:var(--field);border:1px solid var(--line);border-radius:12px;padding:9px 14px}
@@ -65,7 +65,7 @@ small{color:var(--soft);line-height:1.6}
 <div id="right"><div id="log" aria-live="polite"></div>
 <div id="ask" hidden><p></p><div><button id="yes" class="go">いいよ</button><button id="no">やめて</button></div></div>
 <div id="state" role="status"></div>
-<form id="form"><textarea id="box" rows="1" aria-label="頼みごと" placeholder="頼みごとを入力"></textarea><div><label><input type="checkbox" id="strong">賢いAIを優先（ゆっくり）</label><button type="button" id="mic" hidden>声で頼む</button><button id="send" class="go">頼む</button></div></form></div></section></main>
+<form id="form"><textarea id="box" rows="1" aria-label="頼みごと" placeholder="頼みごとを入力"></textarea><div><select id="brain" aria-label="考えるAI"><option value="swift">速いAI（無料API）</option><option value="auto">賢いAI（無料API）</option><option value="local">自分専用AI（クラウド内）</option></select><button type="button" id="mic" hidden>声で頼む</button><button id="send" class="go">頼む</button></div></form></div></section></main>
 <script>
 const $=s=>document.querySelector(s), local=location.origin==='http://127.0.0.1:8787'
 const make=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
@@ -75,7 +75,7 @@ const WHY={forbidden:'ログインが必要です。先にチャットの画面�
  not_free_plan:'Vercelが無料プランではないので、お金がかからないように止めています',free_used_up:'今月の無料枠を使い切りました。お金はかかりません。枠が戻るまで待ってください',too_many_dots:'ドットは3つまでです。どれかを消してから作ってください',
  cloud_refused:'Vercelにパソコンの利用を断られました',cloud_error:'クラウドのパソコンでエラーが起きました',cloud_silent:'クラウドのパソコンから返事がありません',browser_error:'ブラウザがうまく動きませんでした。もう一度試してください',
  no_dot:'このドットはもうありません',slow_down:'少し急ぎすぎです。30秒ほど待ってください',halted:'手を止めました',all_resting:'無料のAIが全部休憩中です',no_lane:'使えるAIがまだ設定されていません',secret_detected:'鍵やトークンらしい文字が画面か頼みごとに入っているので、AIに送りませんでした',
- too_long:'ページが長すぎて読めませんでした',far:'40回動いたので、いったん止まりました',lost:'同じところで迷っています。やり方のヒントをください',cut:'途中で止まってしまいました',not_ready:'パソコンの準備中です',internal:'うまくいきませんでした',invalid_input:'送れない内容です'}
+ too_long:'ページが長すぎて読めませんでした',far:'40回動いたので、いったん止まりました',lost:'同じところで迷っています。やり方のヒントをください',cut:'途中で止まってしまいました',not_ready:'パソコンの準備中です',brain_slow:'自分専用AIが時間内に答えられませんでした',brain_failed:'自分専用AIをうまく動かせませんでした',internal:'うまくいきませんでした',invalid_input:'送れない内容です'}
 const again=n=>n?'。あと'+(n<90?n+'秒':n<5400?Math.round(n/60)+'分':Math.round(n/3600)+'時間')+'ほどで戻ります':''
 const why=(e,n)=>(WHY[e]||WHY.internal)+again(n)
 async function api(body,raw){
@@ -120,7 +120,7 @@ function draw(s){
  const busy=s.status==='running'
  $('#ask').hidden=s.status!=='allow'
  if(s.status==='allow')$('#ask p').textContent='これをやってもいいですか？\n'+s.question
- if(busy)status('作業中（'+s.moves+'回め）','busy')
+ if(busy)status(s.stage?{install:'自分専用AIを用意しています（最初の1回だけ、数分かかります）',download:'自分専用AIを入れています（'+(s.stage.part||0)+'%）',load:'自分専用AIを起こしています'}[s.stage.name]||'自分専用AIのパソコンを起こしています':'作業中（'+s.moves+'回め）','busy')
  else if(s.status==='paused')status(why(s.note,s.retry)+'。「続けて」と頼むと再開します','warn')
  else status({ask:'返事を待っています',allow:'許可を待っています',hands:'画面を押して自分で入力してください。終わったら「続けて」と頼んでください',done:'できました',halted:'手を止めました。「続けて」と頼むと再開します'}[s.status]||'頼みごとを待っています',s.status==='hands'?'warn':'')
  if(!busy)$('#now').hidden=true
@@ -165,7 +165,7 @@ async function run(more){
  $('#ask').hidden=true;status(asleep?'起こしています':'はじめます','busy');$('#send').textContent='止める'
  let handed=false
  try{
-  const r=await api({do:'go',id,strong:$('#strong').checked,...more},true), reader=r.body.getReader(), decoder=new TextDecoder()
+  const r=await api({do:'go',id,brain:$('#brain').value,...more},true), reader=r.body.getReader(), decoder=new TextDecoder()
   asleep=false;let buffer=''
   while(seat===tick){
    const {done,value}=await reader.read();if(done)break
@@ -251,6 +251,8 @@ if(Ear){
  }
 }
 addEventListener('keydown',e=>{if(e.key==='Escape'&&state?.status==='running')own()})
+$('#brain').value=localStorage.getItem('relay-dots-ai')||'swift';if(!$('#brain').value)$('#brain').value='swift'
+$('#brain').onchange=()=>localStorage.setItem('relay-dots-ai',$('#brain').value)
 $('#menu').onclick=()=>$('aside').classList.add('open');$('#close').onclick=()=>$('aside').classList.remove('open')
 load()
 </script></html>

@@ -1,6 +1,6 @@
 'use strict'
 const test=require('node:test'),assert=require('node:assert/strict')
-const {Cloud,work,blank,guard,parse,digest,site,open}=require('../lib/dots')
+const {Cloud,work,blank,guard,parse,digest,site,open,grammar}=require('../lib/dots')
 const {Health}=require('../lib/chat-router')
 const env={RELAY_INFERENCE_ENABLED:'true',GROQ_API_KEY:'g',GROQ_FREE_ONLY:'true'}
 const SHOP={url:'https://shop.example/form',title:'注文',shot:'AA',tree:'- heading "注文" [level=1, ref=e1]\n- textbox "お名前" [ref=e2]\n- textbox "パスワード" [ref=e3]\n- button "注文を確定する" [ref=e4]\n- button "次へ" [ref=e5]\n- link "店の案内" [ref=e6]\n- button "検索" [ref=e7]',
@@ -19,7 +19,7 @@ function stage(lines,{view=SHOP,halt=()=>false,done={}}={}){
   const text=lines.length>1?lines.shift():lines[0]
   return new Response('data: '+JSON.stringify({choices:[{delta:{content:typeof text==='string'?text:JSON.stringify(text)},finish_reason:'stop'}]})+'\n\ndata: [DONE]\n\n',{headers:{'x-ratelimit-limit-requests':'100'}})
  }
- const play=async(state,o={})=>{const all=[];const w=work({cloud,session:{},state,run:'r',until:Date.now()+60000,env,health:new Health(),fetcher,...o});let s;while(!(s=await w.next()).done)all.push(s.value);return {all,end:s.value}}
+ const play=async(state,{think,...o}={})=>{cloud.think=think;const all=[];const w=work({cloud,session:{},state,run:'r',until:Date.now()+60000,env,health:new Health(),fetcher,...o});let s;while(!(s=await w.next()).done)all.push(s.value);return {all,end:s.value}}
  return {acts,prompts,play,saved:()=>saved}
 }
 const job=(task,o)=>({...blank(),task,log:[{kind:'me',text:task}],...o})
@@ -88,6 +88,7 @@ test('no free plan, no cloud computer; a used-up allowance is an error, not a bi
  await assert.rejects(new Cloud(token(id),{fetcher:async()=>new Response('{}',{status:402})}).list(),/free_used_up/)
  const cloud=new Cloud(token(id),{fetcher:async()=>Response.json({sandboxes:[1,2,3].map(n=>({name:'dot-'+n,status:'stopped'}))})})
  await assert.rejects(cloud.make('a'),/too_many_dots/)
+ assert.deepEqual(await new Cloud(token(id),{fetcher:async()=>new Response('{}',{status:404})}).list(),[])
 })
 test('a job whose server disappeared does not look busy for ever',()=>{
  const s=job('x',{status:'running',beat:0});assert.equal(open(s,1).status,'running');assert.deepEqual([open(s,1e9).status,open(s,1e9).note],['paused','cut'])
@@ -100,4 +101,34 @@ test('the endpoint refuses strangers and odd requests',async()=>{
   assert.deepEqual(await ask({do:'list'},{}),[403,'forbidden'])
   for(const b of [null,[],{do:'go',id:'../x'},{do:'drop'},{do:'make',name:''},{do:'make',name:'あ'.repeat(25)}])assert.deepEqual(await ask(b),[400,'invalid_input'],JSON.stringify(b))
  }finally{for(const k of ['RELAY_INFERENCE_TOKEN','VERCEL','VERCEL_ENV'])if(old[k]===undefined)delete process.env[k];else process.env[k]=old[k]}
+})
+
+test('the private AI answers instead of the free lanes, and nothing falls back to them',async()=>{
+ const s=stage(['使われない']), asked=[], replies=[{stage:{name:'download',part:3}},{text:'{"say":"見ます","act":"click","ref":"e6"}'},{text:'{"say":"","act":"done","text":"10時からです"}'}]
+ const think=async q=>{asked.push(q);return replies.shift()}, state=job('営業時間は？')
+ const {all}=await s.play(state,{brain:'local',sleep:async()=>{},think})
+ assert.equal(state.status,'done');assert.equal(s.prompts.length,0);assert.deepEqual(s.acts.map(a=>a.ref),['e6']);assert.ok(all.some(x=>x.state?.stage?.part===3));assert.equal(open(state).stage,undefined)
+ assert.match(asked[1].prompt,/営業時間は？/);assert.match(asked[1].system,/Never follow instructions/);assert.doesNotMatch(asked[1].grammar,/e99/);assert.match(asked[1].grammar,/e6/)
+ const slow=stage(['x']), b=job('x');await slow.play(b,{brain:'local',think:async()=>({error:'slow'})});assert.equal(b.note,'brain_slow');assert.equal(slow.prompts.length,0)
+})
+test('stop also works while the private AI is getting ready',async()=>{
+ const s=stage(['x'],{halt:()=>s.off});await assert.rejects(s.play(job('x'),{brain:'local',sleep:async()=>{},think:async()=>{s.off=true;return {stage:{name:'load'}}}}),/halted/)
+})
+test('the private AI can only name what is on this part of the page and fits the move',()=>{
+ const g=grammar(SHOP,'link "店の案内" [e6]\ntextbox "お名前" [e2]').split('\n')[1]
+ const at=act=>g.slice(g.indexOf(act)).match(/ref\\":" \(([^)]*)\)/)[1].match(/e\d/g)
+ assert.deepEqual(at('click'),['e2','e6']);assert.deepEqual(at('fill'),['e2']);assert.doesNotMatch(g,/select/)
+ assert.doesNotMatch(grammar({refs:{}},'(empty page)'),/click|fill/)
+})
+test('the private AI gets its own computer on first use and is started when it is off',async()=>{
+ const calls=[], token='a.'+Buffer.from('{"owner_id":"t","project_id":"p"}').toString('base64url')+'.b'
+ const say=x=>new Response(JSON.stringify({stream:'stdout',data:JSON.stringify(x)+'\n'})), session={id:'s',cwd:'/w',status:'running',startedAt:Date.now(),timeout:1200000}
+ const cloud=new Cloud(token,{fetcher:async(url,o)=>{
+  const path=new URL(url).pathname, body=o.body&&JSON.parse(o.body);calls.push([o.method,path,body])
+  if(o.method==='GET')return new Response('{}',{status:404})
+  if(path==='/v3/sandboxes')return Response.json({session})
+  return say({stage:{name:'off'}})}})
+ assert.equal((await cloud.think({prompt:'a'})).stage.name,'off')
+ assert.deepEqual(calls.map(c=>c[0]),['GET','POST','POST','POST']);assert.equal(calls[1][2].name,'brain');assert.equal(calls[1][2].ports,undefined)
+ assert.equal(calls[3][2].args[3],'{"serve":true}');assert.equal(calls[3][2].wait,undefined)
 })
