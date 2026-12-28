@@ -4,7 +4,7 @@
   "test": "node --test test/*.test.js",
   "new_test": "test/auto-{slug}.test.js",
   "paths": ["api/*.js", "lib/*.js", "public/*"],
-  "deny": ["lib/free-inference.js", "api/inference.js"],
+  "deny": ["lib/compute.js", "api/compute.js", "lib/free-inference.js", "api/inference.js"],
   "explore": ["api/*.js"],
   "goals": []
 }

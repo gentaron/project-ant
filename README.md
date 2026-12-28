@@ -2,8 +2,19 @@
 
 無料枠の計算資源をまとめて見て、大きな計算を何台にも分けて流すためのリポジトリ。画面は <https://relay-compute-gtn.vercel.app>。
 
+## チャットから計算を頼む
+
+`/chat.html` で「毎月3万円を20年積み立てたら？」「予算10万円で一番いい組合せは？」「この作業を3人に分けて」のように頼む。読み取った数字を確認して押すと計算が始まり、検算に通った答えだけが返る。
+
+- すぐ計算: Relay のサーバーで数秒。18台で計算: 下の分散計算へ送る。どちらも同じ計算ファイルを使う。
+- できる計算は `fabric/jobs/optimize.py`（組合せ・割り振り）と `simulate.py`（積立・資産の試算）。最適化には量子向けの Ising 式が付くが、量子の実機には送らない。
+- 分散計算を使うには、このリポジトリだけを対象にした GitHub の fine-grained token（Actions: Read and write）を、Vercel の Production 環境変数 `RELAY_GITHUB_TOKEN` に入れる。
+- 実行の記録は公開される。送るのは数字だけで、項目の名前と会話は送らない。
+
 ## 構成
 
+- `lib/compute.js`、`api/compute.js`: 依頼を計算の入力に直し、値を検査し、分散計算へ送って結果を受け取る。
+- `api/quick.py`: 小さい計算をその場で行う。
 - `fabric/` と `.github/workflows/fabric.yml`: 分散計算。1つの計算を最大18台（公開リポジトリの標準ランナーで72 vCPU）に分け、検査してから1つの結果に戻す。
 - `public/index.html`: 接続監視、使用履歴、経路計画の画面。経路計画はCIの振り分け案を作るだけで、何も送信しない。
 - `api/health.js`、`api/activity.js`: 接続状態と実行履歴の読み取り。
@@ -27,7 +38,7 @@ def merge(results, n):         # 全単位をまとめる。ok が True のと�
     return {"ok": len(results) == n, "sum": sum(results.values())}
 ```
 
-ビルドが必要なら `prepare(workdir)` を足す。同じ名前の別拡張子のファイル（`polygon.py` と `polygon.c`）は一緒に扱う。
+入力が要る計算には `configure(params)` を足す。`params` は `--params` に渡した JSON。ビルドが必要なら `prepare(workdir)` を足す。同じ名前の別拡張子のファイル（`polygon.py` と `polygon.c`）は一緒に扱う。
 
 ほかの公開リポジトリからは次のように呼ぶ。計算はそのリポジトリの実行として記録される。`COMMIT` には、このリポジトリの確認済みコミットを40桁で入れる。
 
@@ -49,7 +60,7 @@ jobs:
 
 合格した `report.json` には、どのワークフローのどのコミットで作られたかの署名を付ける。`gh attestation verify report.json --repo gentaron/project-ant` で確かめられる。無作為検査は一部だけなので、計算ファイル側にも検算を入れること。
 
-付属の `fabric/jobs/polygon.py` は、答えが公式で分かっている計算で全体を試す受け入れ試験。新しい研究結果ではない。
+`fabric/jobs/polygon.py` は、答えが公式で分かっている計算でエンジンを試す受け入れ試験。チャットからは使わない。
 
 ## 安全
 
@@ -68,4 +79,5 @@ jobs:
 
 ```sh
 node --test test/*.test.js
+python3 test/jobs.test.py
 ```
