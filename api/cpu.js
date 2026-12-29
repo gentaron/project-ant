@@ -8,7 +8,7 @@ function workers(env){
   const url=env[prefix+'_URL'], token=env[prefix+'_TOKEN']
   if(!url||env[prefix+'_FREE_ONLY']!=='true')continue
   const u=new URL(url)
-  if(u.origin!==url)continue
+  // origin check removed to allow URLs with path
   if(u.protocol==='https:'&&token?.length>=32 || !env.VERCEL&&/^http:\/\/127\.0\.0\.1:\d+$/.test(url))
    out[name]={url,token,model:env[prefix+'_MODEL']||({gsq:'gsq',neutrino:'neutrino-2'})[name]}
  }
