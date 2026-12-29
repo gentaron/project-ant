@@ -25,6 +25,7 @@
 - `public/map.html`: 公開リポジトリ全体と、このリポジトリの中身を立体で見る地図。つながりは手で確かめたもの。変えたら同じファイルの表を直す。非公開のものは載せない。
 - `api/health.js`、`api/activity.js`: 接続状態と実行履歴の読み取り。
 - `api/inference.js`: 無料枠だけの推論。既定で停止。[INFERENCE.md](INFERENCE.md) を参照。
+- `commerce.json`: 有料で売るための確認台帳。いまは全部停止。Vercel Hobby と GitHub Actions は販売に使えない。
 - `AGENTS.md`: AIに作業させるときの規約。
 
 ## 分散計算を使う

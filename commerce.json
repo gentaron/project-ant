@@ -1,0 +1,24 @@
+{
+ "schema": "gentaron.commerce/1",
+ "policy": "確認が揃うまで売らない。cleared にできるのは所有者だけ。AI やスクリプトは書き換えない。",
+ "products": [
+  {
+   "id": "relay-optimize",
+   "title": "組合せ・割り振りの最適化（固定の計算だけ）",
+   "job": "fabric/jobs/optimize.py",
+   "executor": null,
+   "status": "blocked",
+   "checks": {
+    "commercial_host": {"status": "blocked", "reviewer": null, "reviewedAt": null, "expiresAt": null, "evidence": [], "note": "いまの置き場所は Vercel Hobby。規約 4 条で個人・非商用に限られる。https://vercel.com/legal/terms (2026-12-29 確認)"},
+    "commercial_worker": {"status": "blocked", "reviewer": null, "reviewedAt": null, "expiresAt": null, "evidence": [], "note": "分散計算は GitHub Actions。Actions の商用提供と、リポジトリの開発に関係ない利用は禁止。https://docs.github.com/en/site-policy/github-terms/github-terms-for-additional-products-and-features (2026-12-23 版)"},
+    "model_terms": {"status": "unverified", "reviewer": null, "reviewedAt": null, "expiresAt": null, "evidence": [], "note": "依頼文を数字に直す無料推論の、商用利用の可否"},
+    "measured_cost": {"status": "unverified", "reviewer": null, "reviewedAt": null, "expiresAt": null, "evidence": [], "note": "失敗した計算の負担も入れた1件あたりの原価"},
+    "operator_clearance": {"status": "unverified", "reviewer": null, "reviewedAt": null, "expiresAt": null, "evidence": [], "note": "運営者の資格・登録・税・規約。genesisvault の api/_lib/commerce.ts と同じ項目"}
+   }
+  }
+ ],
+ "excluded": [
+  {"job": "fabric/jobs/simulate.py", "reason": "積立・資産の試算は投資助言と受け取られうるため、売り物にしない"},
+  {"job": "*", "reason": "お客さんが書いた任意のコード・秘密・個人情報は受け付けない"}
+ ]
+}
