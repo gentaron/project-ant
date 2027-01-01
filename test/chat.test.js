@@ -112,14 +112,15 @@ test('OpenRouter is skipped unless its key can spend nothing',async()=>{
  await collect(ask(),ok.options)
  assert.deepEqual(ok.calls[0].body.provider,{max_price:{prompt:0,completion:0,request:0,image:0,audio:0},data_collection:'deny'})
 })
-test('a stronger free model on OpenRouter goes first; once withdrawn it is left alone for the day',async()=>{
+test('a stronger free model on OpenRouter goes first; once withdrawn its successor answers and it is left alone for the day',async()=>{
  let now=1e12
- const r=rig({'glm':()=>no(404),'qwen':()=>say(['次'],{headers:free})},{env:open,clock:()=>now})
- assert.deepEqual((await collect(ask(),r.options)).lanes,['openrouter/glm-5.3','groq/qwen3.8-27b'])
+ const r=rig({'glm':()=>no(404),'intellect':()=>say(['次'])},{env:open,clock:()=>now})
+ assert.deepEqual((await collect(ask(),r.options)).lanes,['openrouter/glm-5.3','openrouter/intellect-4'])
+ for(const {body} of r.calls){assert.equal(body.provider.max_price.completion,0);assert.equal(body.provider.data_collection,'deny')}
  const sent=r.calls[0].body
  assert.equal(sent.model,'z-ai/glm-5.3:free');assert.equal(sent.provider.max_price.completion,0);assert.equal(sent.provider.data_collection,'deny')
  now+=3600000
- assert.deepEqual((await collect(ask(),r.options)).lanes,['groq/qwen3.8-27b'])
+ assert.deepEqual((await collect(ask(),r.options)).lanes,['openrouter/intellect-4'])
 })
 test('CPU-only and secret-bearing chats never leave',async()=>{
  const r=rig({'8083':()=>say(['内側']),'groq':()=>say(['外'])})
