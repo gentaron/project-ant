@@ -2,6 +2,7 @@
 const {randomBytes}=require('node:crypto')
 const {Cloud,DotStop,work,open,blank,add,site,KEYS}=require('../lib/dots')
 const {Health,ChatStop}=require('../lib/chat-router')
+const {plan,round}=require('../lib/rounds')
 const {authorized,secret}=require('../lib/session')
 const health=new Health(), LONG=120000, HOPS=6
 const bad=()=>{throw new DotStop('invalid_input',400)}
@@ -97,6 +98,14 @@ module.exports=async(req,res)=>{
   if(!q.id)bad()
   if(q.do==='go')return await go(req,res,cloud,q,env)
   if(q.do==='drop'){await cloud.drop(q.id);return res.status(200).json({ok:true})}
+  if(['rounds','round'].includes(q.do)){
+   const set=q.plan===undefined?undefined:plan(q.plan)
+   if(q.log!==undefined&&!/^\d{4}-\d\d-\d\dT\d\d-\d\d$/.test(q.log))bad()
+   const session=await cloud.open(q.id,true)
+   if(q.do==='round')return res.status(200).json(await round({cloud,session,until:Date.now()+150000}))
+   const r=await cloud.hand(session,{rounds:true,...(set?{plan:set}:{}),...(q.log?{log:q.log}:{})})
+   return res.status(200).json({plan:r.plan,logs:r.logs,log:r.log})
+  }
   const session=await cloud.open(q.id,q.wake===true||q.do==='touch')
   if(q.do==='sleep'){await cloud.hand(session,{begin:''});await cloud.sleep(session);return res.status(200).json({ok:true})}
   let r
