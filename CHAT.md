@@ -5,7 +5,7 @@
 ## レーンの順番
 
 1. Google（gemini-4-hydrogen → gemini-3.8-flash。考えてから答えるので、出だしまで1分ほどかかることがある。無料枠は1日20回ほど）
-2. OpenRouter の GLM 5.3（無料版。提供が終わったら1日休ませて飛ばす）
+2. OpenRouter の GLM 5.3（無料版は2027年1月7日まで）、次に INTELLECT-4（無料版）。提供が終わったものは1日休ませて飛ばす
 3. Groq（qwen3.8-27b → gpt-oss-120b → gpt-oss-20b。枠はモデルごと）
 4. Cloudflare Workers AI（gemma-4-26b）
 5. OpenRouter（openrouter/free）
